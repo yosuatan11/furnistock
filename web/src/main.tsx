@@ -1,3 +1,4 @@
+document.documentElement.dataset.app = 'furnistock-1.0.1'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
