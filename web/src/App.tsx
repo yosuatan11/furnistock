@@ -258,13 +258,32 @@ export default function App() {
     )
   }
 
+  const totalUnits = useMemo(
+    () => items.filter((i) => !i.parent_id).reduce((acc, i) => acc + i.qty_on_hand, 0),
+    [items]
+  )
+
+  const totalModels = useMemo(
+    () => items.filter((i) => !i.parent_id).length,
+    [items]
+  )
+
+  const pageHeading =
+    view === 'inventory'
+      ? 'Katalog & Stok Gudang'
+      : view === 'movements'
+        ? 'Riwayat Mutasi'
+        : view === 'slow-moving'
+          ? 'Restock & Stok Mengendap'
+          : 'Manajemen Staf'
+
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#161513]">
-      {/* Clean Single-Row Top Header (No Left Sidebar) */}
-      <header className="bg-white border-b border-[#E6E4DF] sticky top-0 z-20 no-print">
-        <div className="max-w-[1140px] mx-auto px-4 md:px-6 h-[52px] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 overflow-x-auto">
-            <span className="text-[15px] font-semibold tracking-tight text-[#161513] shrink-0">
+    <div className="min-h-screen bg-[#F5F1EB] text-[#1C1917]">
+      {/* Deep Walnut Top Navigation Bar */}
+      <header className="bg-[#1C1917] text-[#F5F1EB] sticky top-0 z-20 no-print">
+        <div className="max-w-[1140px] mx-auto px-4 md:px-6 h-[56px] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-7 overflow-x-auto">
+            <span className="font-editorial text-[22px] tracking-tight text-[#FAF7F2] shrink-0">
               FurniStock
             </span>
 
@@ -272,10 +291,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('inventory')}
-                className={`px-2.5 py-3.5 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-4 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   view === 'inventory'
-                    ? 'border-[#161513] text-[#161513] font-medium'
-                    : 'border-transparent text-[#66635C] hover:text-[#161513]'
+                    ? 'border-[#D9774A] text-white font-medium'
+                    : 'border-transparent text-[#A8A29E] hover:text-[#F5F1EB]'
                 }`}
               >
                 Inventori
@@ -283,10 +302,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('movements')}
-                className={`px-2.5 py-3.5 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-4 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   view === 'movements'
-                    ? 'border-[#161513] text-[#161513] font-medium'
-                    : 'border-transparent text-[#66635C] hover:text-[#161513]'
+                    ? 'border-[#D9774A] text-white font-medium'
+                    : 'border-transparent text-[#A8A29E] hover:text-[#F5F1EB]'
                 }`}
               >
                 Mutasi
@@ -294,10 +313,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView('slow-moving')}
-                className={`px-2.5 py-3.5 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-4 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                   view === 'slow-moving'
-                    ? 'border-[#161513] text-[#161513] font-medium'
-                    : 'border-transparent text-[#66635C] hover:text-[#161513]'
+                    ? 'border-[#D9774A] text-white font-medium'
+                    : 'border-transparent text-[#A8A29E] hover:text-[#F5F1EB]'
                 }`}
               >
                 Restock{lowCount > 0 ? ` (${lowCount})` : ''}
@@ -309,10 +328,10 @@ export default function App() {
                     setView('users')
                     void loadUsers()
                   }}
-                  className={`px-2.5 py-3.5 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-4 text-[13px] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                     view === 'users'
-                      ? 'border-[#161513] text-[#161513] font-medium'
-                      : 'border-transparent text-[#66635C] hover:text-[#161513]'
+                      ? 'border-[#D9774A] text-white font-medium'
+                      : 'border-transparent text-[#A8A29E] hover:text-[#F5F1EB]'
                   }`}
                 >
                   Staf
@@ -325,14 +344,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMoveState({ open: true, type: 'in' })}
-              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-md border border-[#D8D5CD] bg-white text-[12.5px] font-medium text-[#161513] hover:bg-[#F5F4F0] cursor-pointer"
+              className="hidden sm:inline-flex px-2.5 py-1.5 rounded-md border border-[#44403C] bg-[#292524] text-[12.5px] font-medium text-[#F5F1EB] hover:bg-[#373230] cursor-pointer"
             >
               Catat Mutasi
             </button>
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="px-3 py-1.5 rounded-md bg-[#161513] text-white text-[12.5px] font-medium hover:bg-[#2E2C28] cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-[#B4532A] text-white text-[12.5px] font-medium hover:bg-[#9C4420] cursor-pointer"
             >
               + Barang
             </button>
@@ -342,7 +361,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((o) => !o)}
-                className="px-2.5 py-1.5 rounded-md text-[12.5px] text-[#575652] hover:bg-[#F5F4F0] hover:text-[#161513] inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-md text-[12.5px] text-[#D6D3D1] hover:bg-[#292524] hover:text-white inline-flex items-center gap-1 cursor-pointer"
               >
                 <span className="hidden md:inline">{user.display_name}</span>
                 <span className="md:hidden font-mono-num uppercase">{user.username}</span>
@@ -352,10 +371,10 @@ export default function App() {
               {userMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setUserMenuOpen(false)} />
-                  <div className="absolute right-0 mt-1.5 w-48 bg-white border border-[#E6E4DF] rounded-md shadow-sm py-1 z-40 text-[12.5px]">
+                  <div className="absolute right-0 mt-1.5 w-48 bg-white border border-[#E2DDD5] rounded-md shadow-md py-1 z-40 text-[12.5px] text-[#1C1917]">
                     <div className="px-3 py-1.5 border-b border-[#E6E4DF]">
-                      <div className="font-medium text-[#161513]">{user.display_name}</div>
-                      <div className="font-mono-num text-[11px] text-[#7A7770] uppercase">
+                      <div className="font-medium text-[#1C1917]">{user.display_name}</div>
+                      <div className="font-mono-num text-[11px] text-[#78716C] uppercase">
                         {user.role}
                       </div>
                     </div>
@@ -365,7 +384,7 @@ export default function App() {
                         setUserMenuOpen(false)
                         setChangePassOpen(true)
                       }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-[#F5F4F0] text-[#44423D] cursor-pointer"
+                      className="w-full text-left px-3 py-1.5 hover:bg-[#F5F1EB] text-[#44403C] cursor-pointer"
                     >
                       Ganti Password
                     </button>
@@ -373,7 +392,7 @@ export default function App() {
                       <a
                         href="/api/backup"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-3 py-1.5 hover:bg-[#F5F4F0] text-[#44423D] no-underline"
+                        className="block px-3 py-1.5 hover:bg-[#F5F1EB] text-[#44403C] no-underline"
                       >
                         Download Backup (.db)
                       </a>
@@ -395,10 +414,19 @@ export default function App() {
 
       {/* Centered Sheet Workspace */}
       <main className="max-w-[1140px] mx-auto px-4 md:px-6 py-7 no-print">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+          <h1 className="font-editorial text-[30px] leading-tight tracking-tight text-[#1C1917] m-0">
+            {pageHeading}
+          </h1>
+          <div className="font-mono-num text-[12px] text-[#78716C]">
+            {totalModels} model · {totalUnits} unit fisik{lowCount > 0 ? ` · ${lowCount} perlu restock` : ''}
+          </div>
+        </div>
+
         {loading ? (
-          <div className="py-12 text-[13px] text-[#7A7770]">Memuat data inventori...</div>
+          <div className="py-12 text-[13px] text-[#78716C]">Memuat data inventori...</div>
         ) : (
-          <div className="bg-white border border-[#E6E4DF] rounded-md">
+          <div className="bg-white border border-[#E2DDD5] rounded-lg overflow-hidden">
             {/* VIEW 1: INVENTORI */}
             {view === 'inventory' && (
               <div>
@@ -540,22 +568,38 @@ export default function App() {
                                 </td>
 
                                 <td className="py-3 px-3 font-mono-num text-right">
-                                  <span
-                                    className={`font-semibold ${
-                                      isCrit
-                                        ? 'text-[#B91C1C]'
-                                        : isLow
-                                          ? 'text-[#B45309]'
-                                          : 'text-[#161513]'
-                                    }`}
-                                  >
-                                    {avail}
-                                  </span>
-                                  {it.qty_allocated > 0 && (
-                                    <span className="block text-[11px] text-[#7A7770]">
-                                      {it.qty_allocated} dipesan
+                                  <div className="inline-flex flex-col items-end">
+                                    <span
+                                      className={`font-semibold ${
+                                        isCrit
+                                          ? 'text-[#B91C1C]'
+                                          : isLow
+                                            ? 'text-[#B45309]'
+                                            : 'text-[#1C1917]'
+                                      }`}
+                                    >
+                                      {avail}
                                     </span>
-                                  )}
+                                    <span className="w-12 h-1 rounded-full bg-[#EAE5DD] overflow-hidden mt-1">
+                                      <span
+                                        className={`block h-full rounded-full ${
+                                          isCrit
+                                            ? 'bg-[#B91C1C]'
+                                            : isLow
+                                              ? 'bg-[#D97706]'
+                                              : 'bg-[#2F6F4E]'
+                                        }`}
+                                        style={{
+                                          width: `${Math.min(100, Math.round((avail / Math.max(1, it.qty_min * 2)) * 100))}%`,
+                                        }}
+                                      />
+                                    </span>
+                                    {it.qty_allocated > 0 && (
+                                      <span className="text-[10.5px] text-[#78716C] mt-0.5">
+                                        {it.qty_allocated} dipesan
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
 
                                 <td className="py-3 px-3 whitespace-nowrap text-[12px]">
