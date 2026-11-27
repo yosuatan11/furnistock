@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FurniStock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">F</div>
+          <p class="brand-name">FurniStock</p>
+        </div>
+
+        <ul class="nav-list">
+          <li>
+            <button type="button" class="nav-btn active" data-view="inventory" aria-current="page">
+              <span class="nav-btn-inner">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+                Inventori
+              </span>
+              <span class="nav-count">48</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-btn" data-view="stock-in">
+              <span class="nav-btn-inner">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M12 4v12m-5-5 5 5 5-5M5 20h14" />
+                </svg>
+                Barang Masuk
+              </span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="nav-btn" data-view="stock-out">
+              <span class="nav-btn-inner">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M12 16V4m-5 5 5-5 5 5M5 20h14" />
+                </svg>
+                Barang Keluar
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-meta">
+        Gudang Utama · Zona A–C
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Buka menu navigasi" aria-expanded="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+            </svg>
+          </button>
+          <h1 class="page-title" id="pageTitle">Inventori Gudang</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary" data-move-global="in">
+            <span class="btn-text-hide">+ Masuk</span>
+          </button>
+          <button type="button" class="btn btn-secondary" data-move-global="out">
+            <span class="btn-text-hide">- Keluar</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="openInputDrawerBtn">
+            + Input Barang
+          </button>
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <!-- VIEW 1: INVENTORI UTAMA (TABLE-FIRST) -->
+        <section class="view-panel active" id="view-inventory">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <div class="search-box">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input type="search" id="catalogSearch" class="search-input" placeholder="Cari SKU, nama, rak..." aria-label="Cari furniture" />
+              </div>
+
+              <select id="categoryFilter" class="filter-select" aria-label="Filter kategori">
+                <option value="all">Semua Kategori</option>
+                <option value="Kursi">Kursi</option>
+                <option value="Bangku">Bangku</option>
+                <option value="Lemari">Lemari</option>
+                <option value="Kasur">Kasur</option>
+                <option value="Meja">Meja</option>
+              </select>
+
+              <select id="statusFilter" class="filter-select" aria-label="Filter status stok">
+                <option value="all">Semua Status</option>
+                <option value="ok">Aman</option>
+                <option value="low">Menipis &amp; Kritis (3)</option>
+              </select>
+            </div>
+
+            <div class="toolbar-right">
+              <div class="density-toggle" role="group" aria-label="Kerapatan tabel">
+                <button type="button" class="density-btn active" data-density="comfortable">Longgar</button>
+                <button type="button" class="density-btn" data-density="compact">Ringkas</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table id="inventoryTable">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Furniture</th>
+                  <th>Lokasi</th>
+                  <th class="num-col">Fisik</th>
+                  <th class="num-col">Dipesan</th>
+                  <th class="num-col">Tersedia</th>
+                  <th>Status</th>
+                  <th class="num-col">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="catalogTableBody">
+                <tr data-cat="Kursi" data-low="false">
+                  <td>
+                    <span class="sku-wrap">
+                      <span class="mono">KRS-JTI-014</span>
+                      <button type="button" class="copy-sku-btn" data-copy="KRS-JTI-014" title="Salin SKU" aria-label="Salin SKU KRS-JTI-014">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      </button>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="item-cell">
+                      <span class="item-thumb" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 11V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6M5 11h14v4H5zM7 15v6M17 15v6"/></svg>
+                      </span>
+                      <div>
+                        <span class="item-name">Kursi Makan Jati Minimalis</span>
+                        <span class="item-meta">Kayu Jati Solid · 48×52×82 cm · 2 varian</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono">A-02-01</td>
+                  <td class="mono num-col">28</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">4</td>
+                  <td class="mono num-col" style="font-weight: 600;">24</td>
+                  <td><span class="status ok">Aman</span></td>
+                  <td class="num-col">
+                    <span class="row-actions">
+                      <button type="button" class="btn-xs in" data-move="in" data-sku="KRS-JTI-014" data-name="Kursi Makan Jati Minimalis" data-stock="28">+ Masuk</button>
+                      <button type="button" class="btn-xs out" data-move="out" data-sku="KRS-JTI-014" data-name="Kursi Makan Jati Minimalis" data-stock="28">- Keluar</button>
+                    </span>
+                  </td>
+                </tr>
+                <tr class="variant-row" data-cat="Kursi" data-low="false">
+                  <td class="mono" style="color: var(--ink-3);">KRS-JTI-014-N</td>
+                  <td><div class="variant-indent">Finishing Natural Matte</div></td>
+                  <td class="mono" style="color: var(--ink-3);">A-02-01A</td>
+                  <td class="mono num-col">18</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">2</td>
+                  <td class="mono num-col">16</td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr class="variant-row" data-cat="Kursi" data-low="false">
+                  <td class="mono" style="color: var(--ink-3);">KRS-JTI-014-W</td>
+                  <td><div class="variant-indent">Finishing Dark Walnut</div></td>
+                  <td class="mono" style="color: var(--ink-3);">A-02-01B</td>
+                  <td class="mono num-col">10</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">2</td>
+                  <td class="mono num-col">8</td>
+                  <td></td>
+                  <td></td>
+                </tr>
+
+                <tr data-cat="Kasur" data-low="true">
+                  <td>
+                    <span class="sku-wrap">
+                      <span class="mono">KSR-ORT-003</span>
+                      <button type="button" class="copy-sku-btn" data-copy="KSR-ORT-003" title="Salin SKU" aria-label="Salin SKU KSR-ORT-003">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      </button>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="item-cell">
+                      <span class="item-thumb" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M3 14h18M5 10V7a1 1 0 0 1 1-1h5v4M13 10V6h5a1 1 0 0 1 1 1v3"/></svg>
+                      </span>
+                      <div>
+                        <span class="item-name">Kasur Orthopedic Pocket 160x200</span>
+                        <span class="item-meta">Pocket Spring + Latex · Queen · min 6</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono">C-02-01</td>
+                  <td class="mono num-col">2</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">0</td>
+                  <td class="mono num-col" style="font-weight: 600; color: var(--red);">2</td>
+                  <td><span class="status crit">Kritis</span></td>
+                  <td class="num-col">
+                    <span class="row-actions">
+                      <button type="button" class="btn-xs in" data-move="in" data-sku="KSR-ORT-003" data-name="Kasur Orthopedic Pocket 160x200" data-stock="2">+ Masuk</button>
+                      <button type="button" class="btn-xs out" data-move="out" data-sku="KSR-ORT-003" data-name="Kasur Orthopedic Pocket 160x200" data-stock="2">- Keluar</button>
+                    </span>
+                  </td>
+                </tr>
+
+                <tr data-cat="Lemari" data-low="true">
+                  <td>
+                    <span class="sku-wrap">
+                      <span class="mono">LMR-HPL-008</span>
+                      <button type="button" class="copy-sku-btn" data-copy="LMR-HPL-008" title="Salin SKU" aria-label="Salin SKU LMR-HPL-008">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      </button>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="item-cell">
+                      <span class="item-thumb" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M9 11v2M15 11v2"/></svg>
+                      </span>
+                      <div>
+                        <span class="item-name">Lemari Pakaian 3 Pintu Sliding</span>
+                        <span class="item-meta">Multiplek HPL Walnut · 150×60×210 cm · min 4</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono">B-04-01</td>
+                  <td class="mono num-col">3</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">1</td>
+                  <td class="mono num-col" style="font-weight: 600; color: var(--amber);">2</td>
+                  <td><span class="status warn">Menipis</span></td>
+                  <td class="num-col">
+                    <span class="row-actions">
+                      <button type="button" class="btn-xs in" data-move="in" data-sku="LMR-HPL-008" data-name="Lemari Pakaian 3 Pintu Sliding" data-stock="3">+ Masuk</button>
+                      <button type="button" class="btn-xs out" data-move="out" data-sku="LMR-HPL-008" data-name="Lemari Pakaian 3 Pintu Sliding" data-stock="3">- Keluar</button>
+                    </span>
+                  </td>
+                </tr>
+
+                <tr data-cat="Bangku" data-low="true">
+                  <td>
+                    <span class="sku-wrap">
+                      <span class="mono">BGK-BRS-009</span>
+                      <button type="button" class="copy-sku-btn" data-copy="BGK-BRS-009" title="Salin SKU" aria-label="Salin SKU BGK-BRS-009">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      </button>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="item-cell">
+                      <span class="item-thumb" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 10h14M7 10l-2 11M17 10l2 11M6 16h12"/></svg>
+                      </span>
+                      <div>
+                        <span class="item-name">Bangku Bar Besi &amp; Kayu</span>
+                        <span class="item-meta">Besi Hollow + Sungkai · 38×38×75 cm · min 8</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono">A-09-02</td>
+                  <td class="mono num-col">5</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">0</td>
+                  <td class="mono num-col" style="font-weight: 600; color: var(--amber);">5</td>
+                  <td><span class="status warn">Menipis</span></td>
+                  <td class="num-col">
+                    <span class="row-actions">
+                      <button type="button" class="btn-xs in" data-move="in" data-sku="BGK-BRS-009" data-name="Bangku Bar Besi &amp; Kayu" data-stock="5">+ Masuk</button>
+                      <button type="button" class="btn-xs out" data-move="out" data-sku="BGK-BRS-009" data-name="Bangku Bar Besi &amp; Kayu" data-stock="5">- Keluar</button>
+                    </span>
+                  </td>
+                </tr>
+
+                <tr data-cat="Meja" data-low="false">
+                  <td>
+                    <span class="sku-wrap">
+                      <span class="mono">MJA-SGK-011</span>
+                      <button type="button" class="copy-sku-btn" data-copy="MJA-SGK-011" title="Salin SKU" aria-label="Salin SKU MJA-SGK-011">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      </button>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="item-cell">
+                      <span class="item-thumb" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9h18M5 9v10M19 9v10M5 13h14"/></svg>
+                      </span>
+                      <div>
+                        <span class="item-name">Meja Kerja Kayu Sungkai 140cm</span>
+                        <span class="item-meta">Kayu Sungkai Clear Lacquer · 140×70×75 cm</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono">B-01-03</td>
+                  <td class="mono num-col">16</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">3</td>
+                  <td class="mono num-col" style="font-weight: 600;">13</td>
+                  <td><span class="status ok">Aman</span></td>
+                  <td class="num-col">
+                    <span class="row-actions">
+                      <button type="button" class="btn-xs in" data-move="in" data-sku="MJA-SGK-011" data-name="Meja Kerja Kayu Sungkai 140cm" data-stock="16">+ Masuk</button>
+                      <button type="button" class="btn-xs out" data-move="out" data-sku="MJA-SGK-011" data-name="Meja Kerja Kayu Sungkai 140cm" data-stock="16">- Keluar</button>
+                    </span>
+                  </td>
+                </tr>
+
+                <tr data-cat="Bangku" data-low="false">
+                  <td>
+                    <span class="sku-wrap">
+                      <span class="mono">BGK-RTN-021</span>
+                      <button type="button" class="copy-sku-btn" data-copy="BGK-RTN-021" title="Salin SKU" aria-label="Salin SKU BGK-RTN-021">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      </button>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="item-cell">
+                      <span class="item-thumb" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 10h14M7 10l-2 11M17 10l2 11M6 16h12"/></svg>
+                      </span>
+                      <div>
+                        <span class="item-name">Bangku Teras Rotan Sintetis</span>
+                        <span class="item-meta">Aluminium + Rotan PE · 110×42×45 cm</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="mono">A-05-03</td>
+                  <td class="mono num-col">19</td>
+                  <td class="mono num-col" style="color: var(--ink-3);">2</td>
+                  <td class="mono num-col" style="font-weight: 600;">17</td>
+                  <td><span class="status ok">Aman</span></td>
+                  <td class="num-col">
+                    <span class="row-actions">
+                      <button type="button" class="btn-xs in" data-move="in" data-sku="BGK-RTN-021" data-name="Bangku Teras Rotan Sintetis" data-stock="19">+ Masuk</button>
+                      <button type="button" class="btn-xs out" data-move="out" data-sku="BGK-RTN-021" data-name="Bangku Teras Rotan Sintetis" data-stock="19">- Keluar</button>
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 2: RIWAYAT BARANG MASUK -->
+        <section class="view-panel" id="view-stock-in">
+          <div class="section-head">
+            <h2 class="section-title">Riwayat Penerimaan Barang</h2>
+            <button type="button" class="btn btn-primary" data-move-global="in">+ Catat Barang Masuk</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Kode</th>
+                  <th>Furniture</th>
+                  <th>Supplier</th>
+                  <th>Surat Jalan</th>
+                  <th class="num-col">Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">27/11/26</td>
+                  <td class="mono">IN-0241</td>
+                  <td>
+                    <span class="item-name">Kursi Makan Jati Minimalis</span>
+                    <span class="item-meta mono">KRS-JTI-014</span>
+                  </td>
+                  <td>Workshop Kayu Jepara</td>
+                  <td class="mono">SJ-089</td>
+                  <td class="mono num-col qty-in">+12</td>
+                </tr>
+                <tr>
+                  <td class="mono">27/11/26</td>
+                  <td class="mono">IN-0240</td>
+                  <td>
+                    <span class="item-name">Bangku Teras Rotan Sintetis</span>
+                    <span class="item-meta mono">BGK-RTN-021</span>
+                  </td>
+                  <td>CV Anyam Nusantara</td>
+                  <td class="mono">SJ-088</td>
+                  <td class="mono num-col qty-in">+8</td>
+                </tr>
+                <tr>
+                  <td class="mono">27/11/26</td>
+                  <td class="mono">IN-0239</td>
+                  <td>
+                    <span class="item-name">Meja Kopi Terazzo Bulat</span>
+                    <span class="item-meta mono">MJA-TRZ-004</span>
+                  </td>
+                  <td>Studio Batu Alam</td>
+                  <td class="mono">SJ-087</td>
+                  <td class="mono num-col qty-in">+4</td>
+                </tr>
+                <tr>
+                  <td class="mono">25/11/26</td>
+                  <td class="mono">IN-0238</td>
+                  <td>
+                    <span class="item-name">Kasur Orthopedic Pocket 160x200</span>
+                    <span class="item-meta mono">KSR-ORT-003</span>
+                  </td>
+                  <td>PT Tidur Nyaman</td>
+                  <td class="mono">SJ-084</td>
+                  <td class="mono num-col qty-in">+6</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 3: RIWAYAT BARANG KELUAR -->
+        <section class="view-panel" id="view-stock-out">
+          <div class="section-head">
+            <h2 class="section-title">Riwayat Pengeluaran Barang</h2>
+            <button type="button" class="btn btn-primary" data-move-global="out">- Catat Barang Keluar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Kode</th>
+                  <th>Furniture</th>
+                  <th>Tujuan</th>
+                  <th>Referensi</th>
+                  <th class="num-col">Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono">27/11/26</td>
+                  <td class="mono">OUT-0519</td>
+                  <td>
+                    <span class="item-name">Lemari Pakaian 3 Pintu Sliding</span>
+                    <span class="item-meta mono">LMR-HPL-008</span>
+                  </td>
+                  <td>Pelanggan — Kemang</td>
+                  <td class="mono">DO-312</td>
+                  <td class="mono num-col qty-out">-2</td>
+                </tr>
+                <tr>
+                  <td class="mono">27/11/26</td>
+                  <td class="mono">OUT-0518</td>
+                  <td>
+                    <span class="item-name">Kasur Orthopedic Pocket 160x200</span>
+                    <span class="item-meta mono">KSR-ORT-003</span>
+                  </td>
+                  <td>Showroom Lt. 2</td>
+                  <td class="mono">DO-311</td>
+                  <td class="mono num-col qty-out">-4</td>
+                </tr>
+                <tr>
+                  <td class="mono">26/11/26</td>
+                  <td class="mono">OUT-0517</td>
+                  <td>
+                    <span class="item-name">Meja Kerja Kayu Sungkai</span>
+                    <span class="item-meta mono">MJA-SGK-011</span>
+                  </td>
+                  <td>Kantor — Sudirman</td>
+                  <td class="mono">DO-309</td>
+                  <td class="mono num-col qty-out">-5</td>
+                </tr>
+                <tr>
+                  <td class="mono">25/11/26</td>
+                  <td class="mono">OUT-0516</td>
+                  <td>
+                    <span class="item-name">Kursi Makan Jati Minimalis</span>
+                    <span class="item-meta mono">KRS-JTI-014</span>
+                  </td>
+                  <td>Resto Kopi Senja</td>
+                  <td class="mono">DO-305</td>
+                  <td class="mono num-col qty-out">-8</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Drawer 1: Contextual Barang Masuk / Keluar dengan Preview Saldo -->
+  <div class="drawer-backdrop" id="moveDrawer" role="dialog" aria-modal="true" aria-labelledby="moveDrawerTitle">
+    <div class="drawer">
+      <div class="drawer-header">
+        <h2 class="drawer-title" id="moveDrawerTitle">Catat Barang Masuk</h2>
+        <button type="button" class="icon-close" id="closeMoveDrawerBtn" aria-label="Tutup form">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <form class="form-stack" onsubmit="return false;">
+          <div class="form-group">
+            <label class="form-label" for="move-item-select">Barang (SKU)</label>
+            <select id="move-item-select" class="form-control">
+              <option value="28" data-sku="KRS-JTI-014">KRS-JTI-014 — Kursi Makan Jati Minimalis</option>
+              <option value="2" data-sku="KSR-ORT-003">KSR-ORT-003 — Kasur Orthopedic Pocket 160x200</option>
+              <option value="3" data-sku="LMR-HPL-008">LMR-HPL-008 — Lemari Pakaian 3 Pintu Sliding</option>
+              <option value="5" data-sku="BGK-BRS-009">BGK-BRS-009 — Bangku Bar Besi &amp; Kayu</option>
+              <option value="16" data-sku="MJA-SGK-011">MJA-SGK-011 — Meja Kerja Kayu Sungkai 140cm</option>
+              <option value="19" data-sku="BGK-RTN-021">BGK-RTN-021 — Bangku Teras Rotan Sintetis</option>
+            </select>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="move-qty">Jumlah</label>
+              <input id="move-qty" type="number" class="form-control mono" value="5" min="1" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="move-date">Tanggal</label>
+              <input id="move-date" type="date" class="form-control mono" value="2026-11-27" />
+            </div>
+          </div>
+
+          <!-- Live Balance Preview -->
+          <div class="balance-preview" aria-live="polite">
+            <span class="balance-formula mono" id="balanceFormula">Fisik 28 + 5</span>
+            <span class="balance-result mono" id="balanceResult">Saldo baru: 33</span>
+          </div>
+
+          <div class="form-group" id="moveReasonGroup" style="display: none;">
+            <label class="form-label" for="move-reason">Alasan Pengeluaran</label>
+            <select id="move-reason" class="form-control">
+              <option>Pengiriman Pelanggan (DO)</option>
+              <option>Display Showroom</option>
+              <option>Retur ke Supplier</option>
+              <option>Rusak / Afkir</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="move-party" id="movePartyLabel">Supplier / Pengrajin</label>
+            <input id="move-party" type="text" class="form-control" placeholder="Workshop Kayu Jepara" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="move-ref" id="moveRefLabel">No. Surat Jalan</label>
+            <input id="move-ref" type="text" class="form-control mono" placeholder="SJ-2026-090" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="move-notes">Catatan</label>
+            <textarea id="move-notes" class="form-control" placeholder="Opsional"></textarea>
+          </div>
+        </form>
+      </div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-secondary" id="cancelMoveDrawerBtn">Batal</button>
+        <button type="button" class="btn btn-primary" id="saveMoveDrawerBtn">Simpan Mutasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer 2: Input Barang Baru -->
+  <div class="drawer-backdrop" id="inputDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer">
+      <div class="drawer-header">
+        <h2 class="drawer-title" id="drawerTitle">Input Barang Baru</h2>
+        <button type="button" class="icon-close" id="closeInputDrawerBtn" aria-label="Tutup form">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <form class="form-stack" onsubmit="return false;">
+          <div class="form-group">
+            <label class="form-label" for="new-name">Nama Furniture</label>
+            <input id="new-name" type="text" class="form-control" placeholder="Kursi Santai Jati + Cushion" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="new-sku">Kode SKU</label>
+              <input id="new-sku" type="text" class="form-control mono" placeholder="KRS-JTI-015" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-cat">Kategori</label>
+              <select id="new-cat" class="form-control">
+                <option>Kursi</option>
+                <option>Bangku</option>
+                <option>Lemari</option>
+                <option>Kasur</option>
+                <option>Meja</option>
+                <option>Rak &amp; Lainnya</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="new-material">Material &amp; Finishing</label>
+            <input id="new-material" type="text" class="form-control" placeholder="Kayu Jati Solid, Natural Matte" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="new-dim">Dimensi (P × L × T)</label>
+              <input id="new-dim" type="text" class="form-control mono" placeholder="65 × 70 × 78 cm" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-rack">Lokasi Rak</label>
+              <input id="new-rack" type="text" class="form-control mono" placeholder="A-02-01" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="new-stock">Stok Awal</label>
+              <input id="new-stock" type="number" class="form-control mono" value="0" min="0" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="new-min">Batas Minimum</label>
+              <input id="new-min" type="number" class="form-control mono" value="5" min="1" />
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-secondary" id="cancelInputDrawerBtn">Batal</button>
+        <button type="button" class="btn btn-primary" id="saveMockDrawerBtn">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <div class="toast" id="mockupToast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

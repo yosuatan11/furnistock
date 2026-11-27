@@ -1,0 +1,13 @@
+# Binary & local database
+furnistock
+*.db
+*.db-shm
+*.db-wal
+
+# Frontend dependencies & build output
+web/node_modules/
+web/dist/
+
+# OS / Editor
+.DS_Store
+*.log
