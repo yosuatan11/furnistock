@@ -237,6 +237,16 @@ export default function App() {
     setCollapsedParents((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  const totalUnits = useMemo(
+    () => items.filter((i) => !i.parent_id).reduce((acc, i) => acc + i.qty_on_hand, 0),
+    [items]
+  )
+
+  const totalModels = useMemo(
+    () => items.filter((i) => !i.parent_id).length,
+    [items]
+  )
+
   if (authChecking) {
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-[13px] text-[#7A7770]">
@@ -257,16 +267,6 @@ export default function App() {
       />
     )
   }
-
-  const totalUnits = useMemo(
-    () => items.filter((i) => !i.parent_id).reduce((acc, i) => acc + i.qty_on_hand, 0),
-    [items]
-  )
-
-  const totalModels = useMemo(
-    () => items.filter((i) => !i.parent_id).length,
-    [items]
-  )
 
   const pageHeading =
     view === 'inventory'

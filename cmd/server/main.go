@@ -41,18 +41,22 @@ func main() {
 	fileServer := http.FileServer(http.FS(distFS))
 
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
-		if strings.HasPrefix(req.URL.Path, "/api/") {
+		if strings.HasPrefix(req.URL.Path, "/api/") || strings.HasPrefix(req.URL.Path, "/assets/") {
 			http.NotFound(w, req)
 			return
 		}
 		clean := strings.TrimPrefix(path.Clean(req.URL.Path), "/")
-		if clean == "" {
+		if clean == "" || clean == "." {
 			clean = "index.html"
+		}
+		if clean == "index.html" {
+			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		}
 		if _, err := fs.Stat(distFS, clean); err == nil {
 			fileServer.ServeHTTP(w, req)
 			return
 		}
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		req2 := req.Clone(req.Context())
 		req2.URL.Path = "/"
 		fileServer.ServeHTTP(w, req2)
