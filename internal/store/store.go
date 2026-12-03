@@ -198,6 +198,12 @@ type AddPaymentInput struct {
 	CreatedBy   string `json:"-"`
 }
 
+type ExpenseCategory struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	CreatedAt string `json:"created_at"`
+}
+
 type Expense struct {
 	ID            int64  `json:"id"`
 	ExpenseDate   string `json:"expense_date"`
@@ -287,6 +293,10 @@ type Store interface {
 	ListExpenses(ctx context.Context, monthFilter string) ([]Expense, error)
 	CreateExpense(ctx context.Context, in CreateExpenseInput) (Expense, error)
 	DeleteExpense(ctx context.Context, expenseID int64) error
+	ListExpenseCategories(ctx context.Context) ([]ExpenseCategory, error)
+	CreateExpenseCategory(ctx context.Context, name string) (ExpenseCategory, error)
+	UpdateExpenseCategory(ctx context.Context, id int64, name string) (ExpenseCategory, error)
+	DeleteExpenseCategory(ctx context.Context, id int64) error
 
 	// Reports & Backup (Phase 4)
 	GetDailyReport(ctx context.Context, date string) (DailyReport, error)

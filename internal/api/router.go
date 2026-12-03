@@ -66,6 +66,10 @@ func NewRouter(s store.Store) http.Handler {
 			r.Get("/expenses", h.listExpenses)
 			r.Post("/expenses", h.createExpense)
 			r.Delete("/expenses/{id}", h.deleteExpense)
+			r.Get("/expense-categories", h.listExpenseCategories)
+			r.Post("/expense-categories", h.createExpenseCategory)
+			r.Put("/expense-categories/{id}", h.updateExpenseCategory)
+			r.Delete("/expense-categories/{id}", h.deleteExpenseCategory)
 
 			// Phase 4: Reports, Excel Export & Backup
 			r.Get("/reports/daily", h.getDailyReport)

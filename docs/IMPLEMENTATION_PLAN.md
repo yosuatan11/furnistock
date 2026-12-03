@@ -65,3 +65,25 @@
 - [x] **Dashboard Ringkasan Bento** (`DashboardView.tsx`): KPI hari/bulan ini, stok menipis (`<= 2`), piutang aktif, dan rekap kategori bulan berjalan.
 - [x] **Ganti Password di UI** (`App.tsx`): modal ubah password untuk Owner & Staff via `PUT /api/auth/password`.
 - [x] Verifikasi `go test -v ./...`, build single binary, restart `furnistock.service`, uji live, dan push ke GitHub.
+
+---
+
+## Tahap 6 — CRUD Kategori Pengeluaran (Soft Delete) *(Selesai)*
+- [x] **Tabel `expense_categories`** di SQLite (`id`, `name`, `deleted_at` NULLABLE, `created_at`) + seed 5 kategori awal (`Operasional`, `Ongkir / BBM`, `Kuli / Rakit`, `Servis / Repolish`, `Listrik / Sewa`).
+- [x] **Store & API Kategori Pengeluaran** (khusus `owner` untuk Create/Update/Delete):
+  - `GET /api/expense-categories` (hanya yang aktif `deleted_at IS NULL`).
+  - `POST /api/expense-categories` (tambah baru; otomatis restore jika nama sama pernah di-soft-delete).
+  - `PUT /api/expense-categories/{id}` (Opsi A: rename master untuk input ke depan, histori lama tetap sesuai saat dicatat).
+  - `DELETE /api/expense-categories/{id}` (**soft delete**: isi `deleted_at`, histori di tabel `expenses` tetap aman & terbaca seperti biasa).
+- [x] **UI Kelola Kategori Pengeluaran** di [FinanceView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/FinanceView.tsx): dropdown dinamis + modal Kelola Kategori (khusus Owner).
+- [x] Verifikasi: unit test Go (`go test -v ./...`), Playwright E2E (`TC-09`), build & deploy.
+
+---
+
+## Tahap 7 — Mobile Bottom Nav Icons & Multibahasa (ID / EN) *(Rencana / Diskusi)*
+- [ ] **Ikon di Mobile Bottom Nav** ([App.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/App.tsx)): tampilkan ikon Lucide (`LayoutDashboard`, `Package`, `ShoppingBag`, `CreditCard`, `BarChart3`) di atas label pada navigasi bawah HP.
+- [ ] **Sistem Multibahasa (`ID` / `EN`)**:
+  - Kamus terjemahan ringan di `web/src/i18n.ts` (`id` default, `en` English) + `localStorage` persistence.
+  - Tombol switch bahasa (`ID | EN`) di top bar (dan halaman Login).
+  - Terjemahan UI di `LoginView`, `App`, `DashboardView`, `ItemsView`, `SalesView`, `FinanceView`, dan `ReportsView`.
+- [ ] Verifikasi: build single binary, Playwright E2E, restart `furnistock.service`, dan push ke GitHub.

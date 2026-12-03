@@ -357,3 +357,62 @@ func TestPhase4ReportsAndMovingAvg(t *testing.T) {
 		t.Fatalf("DeleteExpense: %v", err)
 	}
 }
+
+func TestPhase6ExpenseCategoriesSoftDelete(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	st, err := NewSQLiteStore(dbPath)
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	ctx := context.Background()
+
+	// Seeded 5 categories
+	cats, err := st.ListExpenseCategories(ctx)
+	if err != nil || len(cats) != 5 {
+		t.Fatalf("expected 5 seeded expense categories, got %d (err=%v)", len(cats), err)
+	}
+
+	// Create expense with category "Operasional"
+	exp, err := st.CreateExpense(ctx, CreateExpenseInput{
+		ExpenseDate:   "2026-12-03",
+		Category:      "Operasional",
+		Description:   "Beli Lakban",
+		Amount:        25000,
+		PaymentMethod: "cash",
+		CreatedBy:     "Owner",
+	})
+	if err != nil {
+		t.Fatalf("CreateExpense: %v", err)
+	}
+
+	// Opsi A: Rename "Operasional" -> "Operasional Toko"; existing expense history stays "Operasional"
+	updated, err := st.UpdateExpenseCategory(ctx, cats[0].ID, "Operasional Toko")
+	if err != nil || updated.Name != "Operasional Toko" {
+		t.Fatalf("UpdateExpenseCategory: %+v err=%v", updated, err)
+	}
+	exps, err := st.ListExpenses(ctx, "2026-12")
+	if err != nil || len(exps) != 1 || exps[0].ID != exp.ID || exps[0].Category != "Operasional" {
+		t.Fatalf("expected existing expense category unchanged, got %+v", exps)
+	}
+
+	// Soft delete "Operasional Toko" -> hidden from ListExpenseCategories, history still intact
+	if err := st.DeleteExpenseCategory(ctx, updated.ID); err != nil {
+		t.Fatalf("DeleteExpenseCategory: %v", err)
+	}
+	afterDel, err := st.ListExpenseCategories(ctx)
+	if err != nil || len(afterDel) != 4 {
+		t.Fatalf("expected 4 active categories after soft delete, got %d", len(afterDel))
+	}
+	expsAfter, _ := st.ListExpenses(ctx, "2026-12")
+	if len(expsAfter) != 1 {
+		t.Fatalf("expected expense history preserved, got %d", len(expsAfter))
+	}
+
+	// Re-create same name -> restores soft-deleted row
+	restored, err := st.CreateExpenseCategory(ctx, "operasional toko")
+	if err != nil || restored.ID != updated.ID {
+		t.Fatalf("expected restore of id=%d, got %+v err=%v", updated.ID, restored, err)
+	}
+}

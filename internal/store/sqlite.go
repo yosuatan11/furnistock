@@ -167,6 +167,13 @@ CREATE INDEX IF NOT EXISTS idx_movements_variant ON stock_movements(variant_id);
 CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(sale_date);
 CREATE INDEX IF NOT EXISTS idx_payments_date ON sale_payments(payment_date);
 CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date);
+
+CREATE TABLE IF NOT EXISTS expense_categories (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	deleted_at TEXT,
+	created_at TEXT NOT NULL
+);
 `
 	_, err := s.db.Exec(schema)
 	return err
@@ -179,7 +186,28 @@ func (s *SQLiteStore) seedIfEmpty() error {
 	if err := s.seedCategoriesIfEmpty(); err != nil {
 		return err
 	}
+	if err := s.seedExpenseCategoriesIfEmpty(); err != nil {
+		return err
+	}
 	return s.seedProductsIfEmpty()
+}
+
+func (s *SQLiteStore) seedExpenseCategoriesIfEmpty() error {
+	var count int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM expense_categories").Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	nowStr := time.Now().Format(time.RFC3339)
+	defaults := []string{"Operasional", "Ongkir / BBM", "Kuli / Rakit", "Servis / Repolish", "Listrik / Sewa"}
+	for _, c := range defaults {
+		if _, err := s.db.Exec(`INSERT INTO expense_categories (name, created_at) VALUES (?, ?)`, c, nowStr); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLiteStore) seedCategoriesIfEmpty() error {

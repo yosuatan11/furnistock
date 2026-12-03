@@ -144,3 +144,77 @@ func (h *Handler) deleteExpense(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
+
+func (h *Handler) listExpenseCategories(w http.ResponseWriter, r *http.Request) {
+	list, err := h.store.ListExpenseCategories(r.Context())
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if list == nil {
+		list = []store.ExpenseCategory{}
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (h *Handler) createExpenseCategory(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	cat, err := h.store.CreateExpenseCategory(r.Context(), body.Name)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, cat)
+}
+
+func (h *Handler) updateExpenseCategory(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID kategori tidak valid"})
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	cat, err := h.store.UpdateExpenseCategory(r.Context(), id, body.Name)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, cat)
+}
+
+func (h *Handler) deleteExpenseCategory(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID kategori tidak valid"})
+		return
+	}
+	if err := h.store.DeleteExpenseCategory(r.Context(), id); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}

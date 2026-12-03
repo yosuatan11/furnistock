@@ -536,6 +536,110 @@ func (s *SQLiteStore) DeleteExpense(ctx context.Context, expenseID int64) error 
 	return nil
 }
 
+func (s *SQLiteStore) ListExpenseCategories(ctx context.Context) ([]ExpenseCategory, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, name, created_at
+		FROM expense_categories
+		WHERE deleted_at IS NULL
+		ORDER BY id ASC`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []ExpenseCategory
+	for rows.Next() {
+		var c ExpenseCategory
+		if err := rows.Scan(&c.ID, &c.Name, &c.CreatedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, c)
+	}
+	return list, rows.Err()
+}
+
+func (s *SQLiteStore) CreateExpenseCategory(ctx context.Context, name string) (ExpenseCategory, error) {
+	clean := strings.TrimSpace(name)
+	if clean == "" {
+		return ExpenseCategory{}, ErrInvalidInput
+	}
+
+	var existingID int64
+	var deletedAt sql.NullString
+	var createdAt string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, deleted_at, created_at FROM expense_categories WHERE name = ? COLLATE NOCASE`, clean,
+	).Scan(&existingID, &deletedAt, &createdAt)
+	if err == nil {
+		if !deletedAt.Valid {
+			return ExpenseCategory{}, ErrDuplicateCode
+		}
+		// Restore soft-deleted category and normalize display casing
+		if _, err := s.db.ExecContext(ctx,
+			`UPDATE expense_categories SET deleted_at = NULL, name = ? WHERE id = ?`, clean, existingID,
+		); err != nil {
+			return ExpenseCategory{}, err
+		}
+		return ExpenseCategory{ID: existingID, Name: clean, CreatedAt: createdAt}, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return ExpenseCategory{}, err
+	}
+
+	nowStr := time.Now().Format(time.RFC3339)
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO expense_categories (name, created_at) VALUES (?, ?)`, clean, nowStr,
+	)
+	if err != nil {
+		return ExpenseCategory{}, err
+	}
+	id, _ := res.LastInsertId()
+	return ExpenseCategory{ID: id, Name: clean, CreatedAt: nowStr}, nil
+}
+
+func (s *SQLiteStore) UpdateExpenseCategory(ctx context.Context, id int64, name string) (ExpenseCategory, error) {
+	clean := strings.TrimSpace(name)
+	if id <= 0 || clean == "" {
+		return ExpenseCategory{}, ErrInvalidInput
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE expense_categories SET name = ? WHERE id = ? AND deleted_at IS NULL`, clean, id,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ExpenseCategory{}, ErrDuplicateCode
+		}
+		return ExpenseCategory{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ExpenseCategory{}, ErrNotFound
+	}
+	var out ExpenseCategory
+	err = s.db.QueryRowContext(ctx, `SELECT id, name, created_at FROM expense_categories WHERE id = ?`, id).
+		Scan(&out.ID, &out.Name, &out.CreatedAt)
+	return out, err
+}
+
+func (s *SQLiteStore) DeleteExpenseCategory(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return ErrInvalidInput
+	}
+	nowStr := time.Now().Format(time.RFC3339)
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE expense_categories SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL`, nowStr, id,
+	)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func normalizeMethod(m string) string {
 	switch strings.ToLower(strings.TrimSpace(m)) {
 	case "transfer", "transfer bank":

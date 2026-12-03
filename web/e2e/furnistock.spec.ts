@@ -194,5 +194,53 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
 
     await page.getByTitle('Laporan & Excel (Tahap 4)').click()
     await expect(page.getByText('Akses Terbatas')).toBeVisible()
+
+    // Staff tidak bisa lihat Kelola Kategori di Piutang & Pengeluaran
+    await page.getByTitle('Piutang & Pengeluaran (Tahap 3)').click()
+    await expect(page.getByRole('button', { name: 'Kelola Kategori' })).toHaveCount(0)
+  })
+
+  test('TC-09: CRUD Kategori Pengeluaran (Soft Delete + Restore + Histori Aman)', async ({ page }) => {
+    await login(page, 'admin', 'furnistock123')
+    await page.getByTitle('Piutang & Pengeluaran (Tahap 3)').click()
+
+    await page.getByRole('button', { name: 'Kelola Kategori' }).click()
+    const modal = page.locator('div.fixed', { hasText: 'Kategori Pengeluaran' })
+    await expect(modal).toBeVisible()
+
+    // Tambah kategori baru
+    await modal.getByPlaceholder('Nama kategori pengeluaran...').fill('Pemasaran E2E')
+    await modal.getByRole('button', { name: 'Tambah' }).click()
+    await expect(modal.getByText('Pemasaran E2E')).toBeVisible()
+
+    // Rename kategori (Opsi A)
+    const row = modal.locator('div', { hasText: /^Pemasaran E2E$/ }).first()
+    await row.getByTitle('Ubah nama kategori').click()
+    await modal.locator('input[type="text"]').nth(1).fill('Iklan E2E')
+    await modal.getByTitle('Simpan').click()
+    await expect(modal.getByText('Iklan E2E')).toBeVisible()
+    await modal.getByRole('button', { name: 'Tutup' }).click()
+
+    // Catat pengeluaran dengan kategori baru
+    await page.locator('select').first().selectOption('Iklan E2E')
+    await page.getByPlaceholder('Bensin armada kirim + uang kuli').fill('Pasang Spanduk E2E')
+    await page.locator('input[type="number"]').last().fill('50000')
+    await page.getByRole('button', { name: 'Simpan Pengeluaran' }).click()
+    await expect(page.getByText('Pasang Spanduk E2E')).toBeVisible()
+
+    // Soft delete "Iklan E2E" -> hilang dari dropdown, histori tetap ada
+    await page.getByRole('button', { name: 'Kelola Kategori' }).click()
+    const row2 = modal.locator('div', { hasText: /^Iklan E2E$/ }).first()
+    await row2.getByTitle('Soft delete kategori').click()
+    await expect(modal.getByText('Iklan E2E')).toHaveCount(0)
+    await modal.getByRole('button', { name: 'Tutup' }).click()
+    await expect(page.getByText('Pasang Spanduk E2E')).toBeVisible()
+
+    // Tambah lagi nama sama -> otomatis restore
+    await page.getByRole('button', { name: 'Kelola Kategori' }).click()
+    await modal.getByPlaceholder('Nama kategori pengeluaran...').fill('Iklan E2E')
+    await modal.getByRole('button', { name: 'Tambah' }).click()
+    await expect(modal.getByText('Iklan E2E')).toBeVisible()
+    await modal.getByRole('button', { name: 'Tutup' }).click()
   })
 })

@@ -225,6 +225,19 @@ export const api = {
     request<Expense>('/api/expenses', { method: 'POST', body: JSON.stringify(payload) }),
   deleteExpense: (id: number) =>
     request<{ status: string }>(`/api/expenses/${id}`, { method: 'DELETE' }),
+  listExpenseCategories: () => request<ExpenseCategory[]>('/api/expense-categories'),
+  createExpenseCategory: (name: string) =>
+    request<ExpenseCategory>('/api/expense-categories', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  updateExpenseCategory: (id: number, name: string) =>
+    request<ExpenseCategory>(`/api/expense-categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    }),
+  deleteExpenseCategory: (id: number) =>
+    request<{ status: string }>(`/api/expense-categories/${id}`, { method: 'DELETE' }),
 
   listStockMovements: (variantId: number) =>
     request<StockMovement[]>(`/api/variants/${variantId}/movements`),
@@ -233,6 +246,12 @@ export const api = {
     request<DailyReport>(`/api/reports/daily?date=${encodeURIComponent(date)}`),
   getMonthlyReport: (month: string) =>
     request<MonthlyReport>(`/api/reports/monthly?month=${encodeURIComponent(month)}`),
+}
+
+export interface ExpenseCategory {
+  id: number
+  name: string
+  created_at: string
 }
 
 export interface StockMovement {

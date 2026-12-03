@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, CreditCard, KeyRound, LayoutDashboard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
-import { api, type Category, type Expense, type Product, type Sale, type User } from './api'
+import { api, type Category, type Expense, type ExpenseCategory, type Product, type Sale, type User } from './api'
 import { LoginView } from './components/LoginView'
 import { DashboardView } from './components/DashboardView'
 import { ItemsView } from './components/ItemsView'
@@ -37,6 +37,7 @@ export default function App() {
   const [sales, setSales] = useState<Sale[]>([])
   const [receivables, setReceivables] = useState<Sale[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
+  const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([])
   const [staff, setStaff] = useState<User[]>([])
   const [newStaff, setNewStaff] = useState({ username: '', display_name: '', role: 'staff', password: '' })
   const [pwOpen, setPwOpen] = useState(false)
@@ -54,18 +55,20 @@ export default function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [list, cats, sList, recList, expList] = await Promise.all([
+      const [list, cats, sList, recList, expList, expCats] = await Promise.all([
         api.listProducts(),
         api.listCategories(),
         api.listSales(),
         api.listSales('', true),
         api.listExpenses(),
+        api.listExpenseCategories(),
       ])
       setProducts(list)
       setCategories(cats)
       setSales(sList)
       setReceivables(recList)
       setExpenses(expList)
+      setExpenseCategories(expCats)
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memuat data')
     }
@@ -280,6 +283,7 @@ export default function App() {
             <FinanceView
               receivables={receivables}
               expenses={expenses}
+              expenseCategories={expenseCategories}
               isOwner={isOwner}
               onRefresh={() => void loadAll()}
               onToast={showToast}

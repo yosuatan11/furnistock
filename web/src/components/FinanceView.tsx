@@ -1,9 +1,11 @@
-import React, { useState } from 'react'
-import { api, rp, type Expense, type Sale } from '../api'
+import React, { useEffect, useState } from 'react'
+import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
+import { api, rp, type Expense, type ExpenseCategory, type Sale } from '../api'
 
 interface FinanceViewProps {
   receivables: Sale[]
   expenses: Expense[]
+  expenseCategories: ExpenseCategory[]
   isOwner: boolean
   onRefresh: () => void
   onToast: (msg: string) => void
@@ -14,6 +16,7 @@ const todayStr = () => new Date().toISOString().slice(0, 10)
 export const FinanceView: React.FC<FinanceViewProps> = ({
   receivables,
   expenses,
+  expenseCategories,
   isOwner,
   onRefresh,
   onToast,
@@ -30,6 +33,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [expMethod, setExpMethod] = useState<'cash' | 'transfer'>('cash')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+  const [catModalOpen, setCatModalOpen] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
+  const [editingCatId, setEditingCatId] = useState<number | null>(null)
+  const [editingCatName, setEditingCatName] = useState('')
+
+  useEffect(() => {
+    if (expenseCategories.length > 0 && !expenseCategories.some((c) => c.name === expCat)) {
+      setExpCat(expenseCategories[0].name)
+    }
+  }, [expenseCategories, expCat])
 
   const totalPiutang = receivables.reduce((s, r) => s + r.remaining, 0)
 
@@ -177,17 +190,37 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[12px] text-[#4B5563] mb-1">Kategori</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[12px] text-[#4B5563]">Kategori</label>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewCatName('')
+                      setEditingCatId(null)
+                      setCatModalOpen(true)
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2584E8] hover:underline bg-transparent border-0 cursor-pointer"
+                  >
+                    <Tags size={11} />
+                    Kelola Kategori
+                  </button>
+                )}
+              </div>
               <select
                 value={expCat}
                 onChange={(e) => setExpCat(e.target.value)}
                 className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] bg-white"
               >
-                <option>Operasional</option>
-                <option>Ongkir / BBM</option>
-                <option>Kuli / Rakit</option>
-                <option>Servis / Repolish</option>
-                <option>Listrik / Sewa</option>
+                {expenseCategories.length === 0 ? (
+                  <option value="Operasional">Operasional</option>
+                ) : (
+                  expenseCategories.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -343,6 +376,134 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 {saving ? 'Menyimpan...' : 'Simpan Pelunasan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Kelola Kategori Pengeluaran (Owner, Soft Delete) */}
+      {catModalOpen && isOwner && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5">
+            <h3 className="text-[16px] font-bold m-0 mb-1">Kategori Pengeluaran</h3>
+            <p className="text-[12px] text-[#8892A2] mb-3">
+              Hapus bersifat soft delete: kategori hilang dari pilihan baru, histori pengeluaran lama tetap aman.
+            </p>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const clean = newCatName.trim()
+                if (!clean) return
+                try {
+                  await api.createExpenseCategory(clean)
+                  setNewCatName('')
+                  onToast(`Kategori "${clean}" ditambahkan`)
+                  onRefresh()
+                } catch (err) {
+                  onToast(err instanceof Error ? err.message : 'Gagal menambah kategori')
+                }
+              }}
+              className="flex gap-2 mb-3"
+            >
+              <input
+                type="text"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="Nama kategori pengeluaran..."
+                className="flex-1 px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+              >
+                Tambah
+              </button>
+            </form>
+
+            <div className="divide-y divide-[#E8ECF2] border border-[#E8ECF2] rounded-xl max-h-60 overflow-y-auto">
+              {expenseCategories.map((c) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
+                  {editingCatId === c.id ? (
+                    <div className="flex items-center gap-1.5 flex-1">
+                      <input
+                        type="text"
+                        value={editingCatName}
+                        onChange={(e) => setEditingCatName(e.target.value)}
+                        className="flex-1 px-2 py-1 border border-[#D5DCE6] rounded text-[12.5px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.updateExpenseCategory(c.id, editingCatName)
+                            setEditingCatId(null)
+                            onToast('Kategori diperbarui')
+                            onRefresh()
+                          } catch (err) {
+                            onToast(err instanceof Error ? err.message : 'Gagal mengubah kategori')
+                          }
+                        }}
+                        className="p-1 rounded text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
+                        title="Simpan"
+                      >
+                        <Check size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCatId(null)}
+                        className="p-1 rounded text-[#8892A2] hover:bg-[#F8FAFC] cursor-pointer"
+                        title="Batal"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span>{c.name}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCatId(c.id)
+                            setEditingCatName(c.name)
+                          }}
+                          className="p-1 rounded text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
+                          title="Ubah nama kategori"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.deleteExpenseCategory(c.id)
+                              onToast(`Kategori "${c.name}" dinonaktifkan`)
+                              onRefresh()
+                            } catch (err) {
+                              onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
+                            }
+                          }}
+                          className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
+                          title="Soft delete kategori"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end mt-4">
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+              >
+                Tutup
               </button>
             </div>
           </div>
