@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useState } from 'react'
+import { BarChart3, CreditCard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
+import { api, type Category, type Expense, type Product, type Sale, type User } from './api'
+import { LoginView } from './components/LoginView'
+import { ItemsView } from './components/ItemsView'
+import { SalesView } from './components/SalesView'
+import { FinanceView } from './components/FinanceView'
+import { ReportsView } from './components/ReportsView'
+
+type Tab = 'sales' | 'items' | 'finance' | 'reports' | 'users'
+
+export default function App() {
+  const [user, setUser] = useState<User | null>(null)
+  const [authChecking, setAuthChecking] = useState(true)
+  const [tab, setTab] = useState<Tab>('sales')
+  const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [sales, setSales] = useState<Sale[]>([])
+  const [receivables, setReceivables] = useState<Sale[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [staff, setStaff] = useState<User[]>([])
+  const [newStaff, setNewStaff] = useState({ username: '', display_name: '', role: 'staff', password: '' })
+  const [toast, setToast] = useState<string | null>(null)
+
+  const showToast = useCallback((msg: string) => setToast(msg), [])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 2600)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [list, cats, sList, recList, expList] = await Promise.all([
+        api.listProducts(),
+        api.listCategories(),
+        api.listSales(),
+        api.listSales('', true),
+        api.listExpenses(),
+      ])
+      setProducts(list)
+      setCategories(cats)
+      setSales(sList)
+      setReceivables(recList)
+      setExpenses(expList)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memuat data')
+    }
+  }, [showToast])
+
+  const loadUsers = useCallback(async () => {
+    try {
+      const list = await api.listUsers()
+      setStaff(list)
+    } catch {
+      // ignore for non-owner
+    }
+  }, [])
+
+  useEffect(() => {
+    api
+      .me()
+      .then((u) => {
+        setUser(u)
+        void loadAll()
+        if (u.role === 'owner') void loadUsers()
+      })
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecking(false))
+  }, [loadAll, loadUsers])
+
+  const handleLogout = async () => {
+    await api.logout().catch(() => {})
+    setUser(null)
+    setProducts([])
+  }
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center text-[13px] text-[#8892A2]">
+        Memuat...
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <LoginView
+        onSuccess={(u) => {
+          setUser(u)
+          void loadAll()
+          if (u.role === 'owner') void loadUsers()
+        }}
+      />
+    )
+  }
+
+  const isOwner = user.role === 'owner'
+
+  return (
+    <div className="min-h-screen bg-[#F3F5F8] text-[#111827]">
+      {/* Top Bar */}
+      <header className="bg-white border-b border-[#E8ECF2] sticky top-0 z-30">
+        <div className="max-w-[1320px] mx-auto px-5 h-[62px] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 font-bold text-[16px] tracking-tight">
+            <span className="w-[30px] h-[30px] rounded-full bg-gradient-to-br from-[#4DA3FF] to-[#1D7AFC] text-white grid place-items-center text-[14px]">
+              F
+            </span>
+            <span>FurniStock</span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E8ECF2]">
+              <span className="w-7 h-7 rounded-full bg-[#1E293B] text-white grid place-items-center text-[11px] font-bold">
+                {user.display_name.slice(0, 2).toUpperCase()}
+              </span>
+              <div className="leading-tight hidden sm:block">
+                <span className="block text-[10px] text-[#8892A2] uppercase">{user.role}</span>
+                <span className="text-[12px] font-semibold">{user.display_name}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Keluar"
+              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Shell Body: Floating Slim Icon Rail + Content */}
+      <div className="max-w-[1320px] mx-auto px-4 md:px-5 py-5 pb-24 flex gap-4 items-start">
+        <aside className="hidden md:flex w-[54px] shrink-0 bg-white border border-[#E8ECF2] rounded-full py-2.5 flex-col items-center gap-2 shadow-[0_2px_12px_rgba(17,24,39,0.035)] sticky top-[82px]">
+          <button
+            type="button"
+            onClick={() => setTab('items')}
+            title="Data Barang & Stok"
+            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+              tab === 'items'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.28)]'
+                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            <Package size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('sales')}
+            title="Penjualan (Tahap 3)"
+            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+              tab === 'sales'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
+                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            <ShoppingBag size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('finance')}
+            title="Piutang & Pengeluaran (Tahap 3)"
+            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+              tab === 'finance'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
+                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            <CreditCard size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('reports')}
+            title="Laporan & Excel (Tahap 4)"
+            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+              tab === 'reports'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
+                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            <BarChart3 size={16} />
+          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setTab('users')}
+              title="Manajemen Staf"
+              className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+                tab === 'users'
+                  ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
+                  : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              <Users size={16} />
+            </button>
+          )}
+        </aside>
+
+        <main className="flex-1 min-w-0">
+          {tab === 'sales' && (
+            <SalesView
+              products={products}
+              sales={sales}
+              isOwner={isOwner}
+              onRefresh={() => void loadAll()}
+              onToast={showToast}
+            />
+          )}
+
+          {tab === 'items' && (
+            <ItemsView
+              products={products}
+              categories={categories}
+              isOwner={isOwner}
+              onRefresh={() => void loadAll()}
+              onToast={showToast}
+            />
+          )}
+
+          {tab === 'finance' && (
+            <FinanceView
+              receivables={receivables}
+              expenses={expenses}
+              onRefresh={() => void loadAll()}
+              onToast={showToast}
+            />
+          )}
+
+          {tab === 'users' && isOwner && (
+            <div className="space-y-4">
+              <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+                <h1 className="text-[20px] font-bold mb-3">Manajemen Staf</h1>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    try {
+                      await api.createUser(newStaff)
+                      setNewStaff({ username: '', display_name: '', role: 'staff', password: '' })
+                      const uList = await api.listUsers()
+                      setStaff(uList)
+                      showToast('Staf berhasil ditambahkan')
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Gagal menambah staf')
+                    }
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-4"
+                >
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nama Lengkap"
+                    value={newStaff.display_name}
+                    onChange={(e) => setNewStaff({ ...newStaff, display_name: e.target.value })}
+                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Username"
+                    value={newStaff.username}
+                    onChange={(e) => setNewStaff({ ...newStaff, username: e.target.value })}
+                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  />
+                  <input
+                    type="password"
+                    required
+                    placeholder="Password"
+                    value={newStaff.password}
+                    onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
+                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  />
+                  <select
+                    value={newStaff.role}
+                    onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
+                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                  >
+                    <option value="staff">Staff / Kasir</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[13px] font-semibold cursor-pointer"
+                  >
+                    + Tambah Staf
+                  </button>
+                </form>
+
+                <table className="w-full text-left border-collapse text-[13px]">
+                  <thead>
+                    <tr className="border-b border-[#E8ECF2] text-[11.5px] text-[#8892A2]">
+                      <th className="py-2">Nama</th>
+                      <th className="py-2">Username</th>
+                      <th className="py-2">Role</th>
+                      <th className="py-2 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staff.map((s) => (
+                      <tr key={s.id} className="border-b border-[#E8ECF2]">
+                        <td className="py-2.5 font-medium">{s.display_name}</td>
+                        <td className="py-2.5">{s.username}</td>
+                        <td className="py-2.5 uppercase text-[11.5px] font-semibold">{s.role}</td>
+                        <td className="py-2.5 text-right">
+                          {s.id !== user.id && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await api.deleteUser(s.id)
+                                  setStaff((prev) => prev.filter((x) => x.id !== s.id))
+                                  showToast('Staf dihapus')
+                                } catch (err) {
+                                  showToast(err instanceof Error ? err.message : 'Gagal menghapus staf')
+                                }
+                              }}
+                              className="text-[12px] text-[#DC2626] hover:underline bg-transparent border-0 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {tab === 'reports' && <ReportsView isOwner={isOwner} onToast={showToast} />}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Nav */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E8ECF2] grid grid-cols-4 z-40">
+        <button
+          type="button"
+          onClick={() => setTab('items')}
+          className={`py-2.5 text-[11px] font-medium ${tab === 'items' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+        >
+          Barang
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('sales')}
+          className={`py-2.5 text-[11px] font-medium ${tab === 'sales' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+        >
+          Jual
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('finance')}
+          className={`py-2.5 text-[11px] font-medium ${tab === 'finance' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+        >
+          Piutang
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('reports')}
+          className={`py-2.5 text-[11px] font-medium ${tab === 'reports' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+        >
+          Laporan
+        </button>
+      </nav>
+
+      {toast && (
+        <div className="fixed right-4 bottom-20 z-50 bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px]">
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}

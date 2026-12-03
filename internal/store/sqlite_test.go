@@ -1,0 +1,346 @@
+package store
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+)
+
+func TestPhase1AuthAndUsers(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	st, err := NewSQLiteStore(dbPath)
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	ctx := context.Background()
+
+	// Seeded users should exist
+	users, err := st.ListUsers(ctx)
+	if err != nil {
+		t.Fatalf("ListUsers: %v", err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("expected 2 seeded users, got %d", len(users))
+	}
+
+	// Authenticate owner
+	u, token, err := st.Authenticate(ctx, "admin", "furnistock123")
+	if err != nil {
+		t.Fatalf("Authenticate admin: %v", err)
+	}
+	if u.Role != "owner" || token == "" {
+		t.Fatalf("unexpected user/token: %+v", u)
+	}
+
+	// Session lookup
+	su, err := st.GetSessionUser(ctx, token)
+	if err != nil || su.ID != u.ID {
+		t.Fatalf("GetSessionUser: %v", err)
+	}
+
+	// Change password
+	if err := st.ChangePassword(ctx, u.ID, "furnistock123", "newpass123"); err != nil {
+		t.Fatalf("ChangePassword: %v", err)
+	}
+	if _, _, err := st.Authenticate(ctx, "admin", "furnistock123"); err == nil {
+		t.Fatalf("old password should fail")
+	}
+	if _, _, err := st.Authenticate(ctx, "admin", "newpass123"); err != nil {
+		t.Fatalf("new password should succeed: %v", err)
+	}
+
+	// Create & delete staff
+	staff, err := st.CreateUser(ctx, CreateUserInput{
+		Username:    "staf_b",
+		DisplayName: "Staf B",
+		Role:        "staff",
+		Password:    "secret12",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	if err := st.DeleteUser(ctx, staff.ID); err != nil {
+		t.Fatalf("DeleteUser: %v", err)
+	}
+}
+
+func TestPhase2ProductsAndStock(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test2.db")
+	st, err := NewSQLiteStore(dbPath)
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	ctx := context.Background()
+
+	products, err := st.ListProducts(ctx)
+	if err != nil {
+		t.Fatalf("ListProducts: %v", err)
+	}
+	if len(products) < 4 {
+		t.Fatalf("expected seeded products, got %d", len(products))
+	}
+
+	created, err := st.CreateProduct(ctx, CreateProductInput{
+		Name:             "Kursi Teras Rotan",
+		Category:         "Kursi",
+		Brand:            "Anyam",
+		Unit:             "Set",
+		Code:             "KRS-RTN-01",
+		VariantName:      "Natural",
+		CostPrice:        800000,
+		DefaultSellPrice: 1200000,
+		InitialStock:     5,
+	})
+	if err != nil {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+
+	v2, err := st.CreateVariant(ctx, CreateVariantInput{
+		ProductID:        created.ID,
+		Code:             "KRS-RTN-02",
+		VariantName:      "Hitam",
+		CostPrice:        850000,
+		DefaultSellPrice: 1250000,
+		InitialStock:     2,
+	})
+	if err != nil {
+		t.Fatalf("CreateVariant: %v", err)
+	}
+
+	// Stock in + update cost price
+	_, updated, err := st.RecordStockMovement(ctx, RecordStockInput{
+		VariantID:       v2.ID,
+		Type:            "in",
+		Qty:             4,
+		UnitCost:        900000,
+		UpdateCostPrice: true,
+		Reference:       "SJ-001",
+		CreatedBy:       "Owner Toko",
+	})
+	if err != nil {
+		t.Fatalf("RecordStockMovement in: %v", err)
+	}
+	if updated.CurrentStock != 6 || updated.StockIn != 4 || updated.CostPrice != 883333 {
+		t.Fatalf("unexpected variant state after stock in: %+v", updated)
+	}
+
+	// Stock out exceeding stock should fail
+	if _, _, err := st.RecordStockMovement(ctx, RecordStockInput{
+		VariantID: v2.ID,
+		Type:      "out",
+		Qty:       99,
+	}); err == nil {
+		t.Fatalf("expected insufficient stock error")
+	}
+
+	// Category in use cannot be deleted, unused category can be deleted
+	cats, err := st.ListCategories(ctx)
+	if err != nil {
+		t.Fatalf("ListCategories: %v", err)
+	}
+	for _, c := range cats {
+		if c.Name == "Springbed" {
+			if err := st.DeleteCategory(ctx, c.ID); err != ErrCategoryInUse {
+				t.Fatalf("expected ErrCategoryInUse, got %v", err)
+			}
+		}
+	}
+	tempCat, err := st.CreateCategory(ctx, "Nakas")
+	if err != nil {
+		t.Fatalf("CreateCategory: %v", err)
+	}
+	if err := st.DeleteCategory(ctx, tempCat.ID); err != nil {
+		t.Fatalf("DeleteCategory unused: %v", err)
+	}
+}
+
+func TestPhase3SalesPaymentsAndExpenses(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test3.db")
+	st, err := NewSQLiteStore(dbPath)
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	ctx := context.Background()
+	products, err := st.ListProducts(ctx)
+	if err != nil || len(products) == 0 {
+		t.Fatalf("ListProducts: %v", err)
+	}
+
+	var targetVariant ProductVariant
+	for _, p := range products {
+		if len(p.Variants) > 0 && p.Variants[0].CurrentStock >= 2 {
+			targetVariant = p.Variants[0]
+			break
+		}
+	}
+
+	// Split payment + partial DP -> remaining becomes receivable
+	sale, err := st.CreateSale(ctx, CreateSaleInput{
+		SaleDate:     "2026-12-03",
+		CustomerName: "Ibu Maya",
+		Items: []CreateSaleItemInput{
+			{VariantID: targetVariant.ID, Qty: 2, SellPrice: targetVariant.DefaultSellPrice - 100000},
+		},
+		Payments: []CreateSalePaymentInput{
+			{Method: "cash", PaymentType: "dp", Amount: 1000000},
+			{Method: "transfer", PaymentType: "dp", Amount: 500000},
+		},
+		CreatedBy: "Owner Toko",
+	})
+	if err != nil {
+		t.Fatalf("CreateSale: %v", err)
+	}
+	if sale.Status != "partial" || sale.PaidAmount != 1500000 || sale.Remaining != sale.TotalAmount-1500000 {
+		t.Fatalf("unexpected sale state: %+v", sale)
+	}
+
+	// Settle remaining receivable
+	settled, err := st.AddSalePayment(ctx, AddPaymentInput{
+		SaleID:      sale.ID,
+		PaymentDate: "2026-12-03",
+		Method:      "qris",
+		Amount:      sale.Remaining,
+		CreatedBy:   "Owner Toko",
+	})
+	if err != nil {
+		t.Fatalf("AddSalePayment: %v", err)
+	}
+	if settled.Status != "paid" || settled.Remaining != 0 {
+		t.Fatalf("expected paid after settlement, got %+v", settled)
+	}
+
+	// Void sale restores stock
+	voided, err := st.VoidSale(ctx, sale.ID, "Salah input")
+	if err != nil || voided.Status != "void" {
+		t.Fatalf("VoidSale: %v", err)
+	}
+
+	// Record expense
+	exp, err := st.CreateExpense(ctx, CreateExpenseInput{
+		ExpenseDate:   "2026-12-03",
+		Category:      "Operasional",
+		Description:   "BBM Armada",
+		Amount:        250000,
+		PaymentMethod: "cash",
+		CreatedBy:     "Owner Toko",
+	})
+	if err != nil || exp.Amount != 250000 {
+		t.Fatalf("CreateExpense: %v", err)
+	}
+}
+
+func TestPhase4ReportsAndMovingAvg(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "test.db")
+	st, err := NewSQLiteStore(dbPath)
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	ctx := context.Background()
+
+	cats, err := st.ListCategories(ctx)
+	if err != nil || len(cats) == 0 {
+		t.Fatalf("ListCategories: %v", err)
+	}
+
+	prod, err := st.CreateProduct(ctx, CreateProductInput{
+		Name:             "Lemari Uji",
+		Category:         cats[0].Name,
+		Brand:            "Jati",
+		Unit:             "pcs",
+		Code:             "TST-MA-01",
+		VariantName:      "Jati 2 Pintu",
+		CostPrice:        1000000,
+		DefaultSellPrice: 2000000,
+		InitialStock:     2,
+	})
+	if err != nil || len(prod.Variants) == 0 {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+	v := prod.Variants[0]
+
+	// Moving average: (2 * 1_000_000 + 2 * 2_000_000) / 4 = 1_500_000
+	_, updatedV, err := st.RecordStockMovement(ctx, RecordStockInput{
+		VariantID:       v.ID,
+		Type:            "in",
+		Qty:             2,
+		UnitCost:        2000000,
+		UpdateCostPrice: true,
+		CreatedBy:       "Owner",
+	})
+	if err != nil {
+		t.Fatalf("RecordStockMovement: %v", err)
+	}
+	if updatedV.CurrentStock != 4 || updatedV.CostPrice != 1500000 {
+		t.Fatalf("expected stock=4 cost=1500000, got stock=%d cost=%d", updatedV.CurrentStock, updatedV.CostPrice)
+	}
+
+	// Sale on 2026-12-01: 2 pcs @ 2,200,000 = 4,400,000 (cost = 3,000,000, gross = 1,400,000), DP cash 2,000,000
+	sale, err := st.CreateSale(ctx, CreateSaleInput{
+		SaleDate:     "2026-12-01",
+		CustomerName: "Pak Budi",
+		Items:        []CreateSaleItemInput{{VariantID: v.ID, Qty: 2, SellPrice: 2200000}},
+		Payments:     []CreateSalePaymentInput{{Method: "cash", PaymentType: "dp", Amount: 2000000}},
+		CreatedBy:    "Owner",
+	})
+	if err != nil {
+		t.Fatalf("CreateSale: %v", err)
+	}
+
+	// Settlement on 2026-12-02: transfer 1,000,000 (remaining = 1,400,000)
+	if _, err := st.AddSalePayment(ctx, AddPaymentInput{
+		SaleID:      sale.ID,
+		PaymentDate: "2026-12-02",
+		Method:      "transfer",
+		Amount:      1000000,
+		CreatedBy:   "Owner",
+	}); err != nil {
+		t.Fatalf("AddSalePayment: %v", err)
+	}
+
+	// Expense on 2026-12-02: 400,000
+	if _, err := st.CreateExpense(ctx, CreateExpenseInput{
+		ExpenseDate:   "2026-12-02",
+		Category:      "Listrik",
+		Description:   "Token Listrik",
+		Amount:        400000,
+		PaymentMethod: "cash",
+		CreatedBy:     "Owner",
+	}); err != nil {
+		t.Fatalf("CreateExpense: %v", err)
+	}
+
+	d1, err := st.GetDailyReport(ctx, "2026-12-01")
+	if err != nil {
+		t.Fatalf("GetDailyReport d1: %v", err)
+	}
+	if d1.TotalSales != 4400000 || d1.TotalCost != 3000000 || d1.GrossProfit != 1400000 || d1.NewSaleCash != 2000000 || d1.NewReceivable != 1400000 {
+		t.Fatalf("unexpected d1 report: %+v", d1)
+	}
+
+	d2, err := st.GetDailyReport(ctx, "2026-12-02")
+	if err != nil {
+		t.Fatalf("GetDailyReport d2: %v", err)
+	}
+	if d2.SettlementTransfer != 1000000 || d2.TotalExpenses != 400000 {
+		t.Fatalf("unexpected d2 report: %+v", d2)
+	}
+
+	m, err := st.GetMonthlyReport(ctx, "2026-12")
+	if err != nil {
+		t.Fatalf("GetMonthlyReport: %v", err)
+	}
+	if m.TotalSales != 4400000 || m.GrossProfit != 1400000 || m.TotalExpenses != 400000 || m.NetProfit != 1000000 || m.TotalPiutang != 1400000 {
+		t.Fatalf("unexpected monthly report: %+v", m)
+	}
+	if len(m.ByCategory) == 0 || m.ByCategory[0].QtySold != 2 {
+		t.Fatalf("unexpected ByCategory: %+v", m.ByCategory)
+	}
+}

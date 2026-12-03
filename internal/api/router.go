@@ -1,0 +1,123 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"furnistock/internal/store"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+const sessionCookieName = "furnistock_session"
+
+type ctxKey string
+
+const userCtxKey ctxKey = "auth_user"
+
+type Handler struct {
+	store store.Store
+}
+
+func NewRouter(s store.Store) http.Handler {
+	h := &Handler{store: s}
+
+	r := chi.NewRouter()
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.RealIP)
+
+	r.Route("/api", func(r chi.Router) {
+		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		})
+
+		r.Post("/auth/login", h.login)
+		r.Post("/auth/logout", h.logout)
+
+		r.Group(func(r chi.Router) {
+			r.Use(h.requireAuth)
+
+			r.Get("/auth/me", h.me)
+			r.Put("/auth/password", h.changePassword)
+
+			r.Get("/users", h.listUsers)
+			r.Post("/users", h.createUser)
+			r.Delete("/users/{id}", h.deleteUser)
+
+			// Phase 2: Categories, Products, Variants & Stock Movements
+			r.Get("/categories", h.listCategories)
+			r.Post("/categories", h.createCategory)
+			r.Delete("/categories/{id}", h.deleteCategory)
+			r.Get("/products", h.listProducts)
+			r.Post("/products", h.createProduct)
+			r.Post("/variants", h.createVariant)
+			r.Put("/variants/{id}", h.updateVariant)
+			r.Post("/stock-movements", h.recordStockMovement)
+
+			// Phase 3: Sales, Split Payments, Receivables & Expenses
+			r.Get("/sales", h.listSales)
+			r.Post("/sales", h.createSale)
+			r.Post("/sales/{id}/payments", h.addSalePayment)
+			r.Post("/sales/{id}/void", h.voidSale)
+			r.Get("/expenses", h.listExpenses)
+			r.Post("/expenses", h.createExpense)
+
+			// Phase 4: Reports, Excel Export & Backup
+			r.Get("/reports/daily", h.getDailyReport)
+			r.Get("/reports/monthly", h.getMonthlyReport)
+			r.Get("/export/items.xlsx", h.exportItemsXLSX)
+			r.Get("/export/report.xlsx", h.exportReportXLSX)
+			r.Get("/backup", h.downloadBackup)
+		})
+	})
+
+	return r
+}
+
+func (h *Handler) requireAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(sessionCookieName)
+		if err != nil || c.Value == "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "silakan login terlebih dahulu"})
+			return
+		}
+		u, err := h.store.GetSessionUser(r.Context(), c.Value)
+		if err != nil {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sesi berakhir, silakan login ulang"})
+			return
+		}
+		ctx := context.WithValue(r.Context(), userCtxKey, u)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func currentUser(r *http.Request) store.User {
+	u, _ := r.Context().Value(userCtxKey).(store.User)
+	return u
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+	case errors.Is(err, store.ErrUnauthorized):
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
+	case errors.Is(err, store.ErrInsufficientStock),
+		errors.Is(err, store.ErrDuplicateCode),
+		errors.Is(err, store.ErrDuplicateUser),
+		errors.Is(err, store.ErrCategoryInUse),
+		errors.Is(err, store.ErrInvalidInput):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	default:
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "terjadi kesalahan server"})
+	}
+}

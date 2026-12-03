@@ -1,10 +1,10 @@
 (function () {
   const CATALOG = [
-    { code: 'SPR-CMF-160', name: 'Springbed Comforta — 160×200', unit: 'Unit', cost: 3100000, sell: 4200000 },
-    { code: 'SPR-CMF-180', name: 'Springbed Comforta — 180×200', unit: 'Unit', cost: 3600000, sell: 4900000 },
-    { code: 'LMR-OLY-3P', name: 'Lemari Pakaian 3 Pintu Sliding', unit: 'Unit', cost: 1850000, sell: 2600000 },
-    { code: 'SFA-MNL-ABU', name: 'Sofa L Minimalis — Abu-abu', unit: 'Set', cost: 3900000, sell: 5500000 },
-    { code: 'MJA-JTI-4K', name: 'Meja Makan Jati + 4 Kursi', unit: 'Set', cost: 2400000, sell: 3300000 },
+    { code: 'SPR-CMF-160', name: 'Springbed Comforta — 160×200', unit: 'Unit', stock: 4, cost: 3100000, sell: 4200000 },
+    { code: 'SPR-CMF-180', name: 'Springbed Comforta — 180×200', unit: 'Unit', stock: 3, cost: 3600000, sell: 4900000 },
+    { code: 'LMR-OLY-3P', name: 'Lemari Pakaian 3 Pintu Sliding', unit: 'Unit', stock: 4, cost: 1850000, sell: 2600000 },
+    { code: 'SFA-MNL-ABU', name: 'Sofa L Minimalis — Abu-abu', unit: 'Set', stock: 3, cost: 3900000, sell: 5500000 },
+    { code: 'MJA-JTI-4K', name: 'Meja Makan Jati + 4 Kursi', unit: 'Set', stock: 4, cost: 2400000, sell: 3300000 },
   ];
 
   const rp = (n) => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
@@ -217,30 +217,64 @@
     recalcSummary();
   }
 
-  // Quick pick chips + live search
+  // Smart searchable item picker + 3 top-seller quick chips
   const saleItemSearch = document.getElementById('saleItemSearch');
+  const pickerResults = document.getElementById('pickerResults');
   const quickChips = document.querySelectorAll('[data-add-idx]');
-  saleItemSearch?.addEventListener('input', () => {
-    const q = saleItemSearch.value.trim().toLowerCase();
-    quickChips.forEach((chip) => {
-      const idx = Number(chip.dataset.addIdx);
-      const item = CATALOG[idx];
-      const match = !q || item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
-      chip.style.display = match ? '' : 'none';
-    });
+
+  function addItemToSale(idx) {
+    const existing = saleLines.find((l) => l.idx === idx);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      saleLines.push({ idx, qty: 1, sell: CATALOG[idx].sell });
+    }
+    renderSaleLines();
+    if (saleItemSearch) saleItemSearch.value = '';
+    if (pickerResults) pickerResults.classList.remove('open');
+  }
+
+  function renderPickerResults(query) {
+    if (!pickerResults) return;
+    const q = query.trim().toLowerCase();
+    const matches = CATALOG.map((c, idx) => ({ ...c, idx }))
+      .filter((c) => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q))
+      .slice(0, 6);
+
+    if (matches.length === 0) {
+      pickerResults.innerHTML =
+        '<div style="padding:12px; font-size:12.5px; color:var(--ink-3); text-align:center;">Barang tidak ditemukan</div>';
+    } else {
+      pickerResults.innerHTML = matches
+        .map(
+          (m) => `
+        <button type="button" class="picker-row" data-pick-idx="${m.idx}">
+          <div>
+            <div style="font-size:13px; font-weight:600; color:var(--ink);">${m.name}</div>
+            <div style="font-size:11.5px; color:var(--ink-3);">${m.code} · Stok: ${m.stock} ${m.unit}</div>
+          </div>
+          <strong style="font-size:12.5px; color:var(--primary); white-space:nowrap;">${rp(m.sell)}</strong>
+        </button>
+      `
+        )
+        .join('');
+      pickerResults.querySelectorAll('[data-pick-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => addItemToSale(Number(btn.dataset.pickIdx)));
+      });
+    }
+    pickerResults.classList.add('open');
+  }
+
+  saleItemSearch?.addEventListener('focus', () => renderPickerResults(saleItemSearch.value));
+  saleItemSearch?.addEventListener('input', () => renderPickerResults(saleItemSearch.value));
+  document.addEventListener('click', (e) => {
+    if (pickerResults && !e.target.closest('.picker-wrap')) {
+      pickerResults.classList.remove('open');
+    }
   });
 
   quickChips.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const idx = Number(chip.dataset.addIdx);
-      const existing = saleLines.find((l) => l.idx === idx);
-      if (existing) {
-        existing.qty += 1;
-      } else {
-        saleLines.push({ idx, qty: 1, sell: CATALOG[idx].sell });
-      }
-      renderSaleLines();
-    });
+    chip.addEventListener('click', () => addItemToSale(Number(chip.dataset.addIdx)));
   });
 
   // Payment preset buttons
@@ -381,4 +415,36 @@
   document.getElementById('exportDashBtn')?.addEventListener('click', () =>
     showToast('Mockup: Export Excel Ringkasan (.xlsx)')
   );
+
+  // Login Preview Overlay & Role Simulation
+  const loginOverlay = document.getElementById('loginOverlay');
+  const openLoginBtn = document.getElementById('openLoginBtn');
+  const mockLoginSubmit = document.getElementById('mockLoginSubmit');
+  const mockLoginRole = document.getElementById('mockLoginRole');
+  const userAvatar = document.getElementById('userAvatar');
+  const userRoleLbl = document.getElementById('userRoleLbl');
+  const userNameLbl = document.getElementById('userNameLbl');
+
+  openLoginBtn?.addEventListener('click', () => {
+    if (loginOverlay) loginOverlay.style.display = 'flex';
+  });
+
+  mockLoginSubmit?.addEventListener('click', () => {
+    const role = mockLoginRole?.value || 'owner';
+    const isOwner = role === 'owner';
+    hideCost = !isOwner;
+    if (toggleCostBtn) toggleCostBtn.textContent = hideCost ? 'Tampilkan Modal' : 'Sembunyikan Modal';
+    document.querySelectorAll('.cost-sensitive').forEach((el) => {
+      el.style.display = hideCost ? 'none' : '';
+    });
+    if (userAvatar) userAvatar.textContent = isOwner ? 'YT' : 'KS';
+    if (userRoleLbl) userRoleLbl.textContent = isOwner ? 'Owner' : 'Kasir / Staf';
+    if (userNameLbl) userNameLbl.textContent = isOwner ? 'Yosua' : 'Staf Toko';
+    if (loginOverlay) loginOverlay.style.display = 'none';
+    showToast(
+      isOwner
+        ? 'Masuk sebagai Owner (akses penuh)'
+        : 'Masuk sebagai Kasir (modal & laba disembunyikan)'
+    );
+  });
 })();

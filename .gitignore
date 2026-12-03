@@ -1,0 +1,6 @@
+furnistock
+furnistock.db
+furnistock.db-shm
+furnistock.db-wal
+web/node_modules/
+*.log

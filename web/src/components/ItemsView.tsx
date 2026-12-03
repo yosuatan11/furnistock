@@ -1,0 +1,840 @@
+import React, { useMemo, useState } from 'react'
+import { FileSpreadsheet, Plus, Search, Tags, Trash2 } from 'lucide-react'
+import { api, rp, type Category, type Product, type ProductVariant } from '../api'
+
+interface ItemsViewProps {
+  products: Product[]
+  categories: Category[]
+  isOwner: boolean
+  onRefresh: () => void
+  onToast: (msg: string) => void
+}
+
+const UNITS = ['Unit', 'Set', 'Pcs']
+
+export const ItemsView: React.FC<ItemsViewProps> = ({
+  products,
+  categories,
+  isOwner,
+  onRefresh,
+  onToast,
+}) => {
+  const [search, setSearch] = useState('')
+  const [catFilter, setCatFilter] = useState('all')
+
+  // Modals / Drawers
+  const [catModalOpen, setCatModalOpen] = useState(false)
+  const [newCatName, setNewCatName] = useState('')
+  const [addOpen, setAddOpen] = useState(false)
+  const [addParent, setAddParent] = useState<Product | null>(null)
+  const [editTarget, setEditTarget] = useState<ProductVariant | null>(null)
+  const [stockTarget, setStockTarget] = useState<{ v: ProductVariant; type: 'in' | 'out' } | null>(null)
+
+  // Form states
+  const [formName, setFormName] = useState('')
+  const [formCat, setFormCat] = useState('Springbed')
+  const [formBrand, setFormBrand] = useState('')
+  const [formUnit, setFormUnit] = useState('Unit')
+  const [formCode, setFormCode] = useState('')
+  const [formVName, setFormVName] = useState('')
+  const [formCost, setFormCost] = useState<number>(0)
+  const [formSell, setFormSell] = useState<number>(0)
+  const [formInit, setFormInit] = useState<number>(0)
+  const [formErr, setFormErr] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  // Stock movement form
+  const [movQty, setMovQty] = useState(1)
+  const [movCost, setMovCost] = useState(0)
+  const [movUpdateCost, setMovUpdateCost] = useState(false)
+  const [movRef, setMovRef] = useState('')
+  const [movNotes, setMovNotes] = useState('')
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return products.filter((p) => {
+      if (catFilter !== 'all' && p.category !== catFilter) return false
+      if (!q) return true
+      const pMatch =
+        p.name.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+      const vMatch = p.variants.some(
+        (v) => v.code.toLowerCase().includes(q) || v.variant_name.toLowerCase().includes(q)
+      )
+      return pMatch || vMatch
+    })
+  }, [products, search, catFilter])
+
+  const openNewProduct = () => {
+    setAddParent(null)
+    setFormName('')
+    setFormCat('Springbed')
+    setFormBrand('')
+    setFormUnit('Unit')
+    setFormCode('')
+    setFormVName('')
+    setFormCost(0)
+    setFormSell(0)
+    setFormInit(0)
+    setFormErr('')
+    setAddOpen(true)
+  }
+
+  const openAddVariant = (p: Product) => {
+    setAddParent(p)
+    setFormCode('')
+    setFormVName('')
+    setFormCost(0)
+    setFormSell(0)
+    setFormInit(0)
+    setFormErr('')
+    setAddOpen(true)
+  }
+
+  const openEdit = (v: ProductVariant) => {
+    setEditTarget(v)
+    setFormName(v.product_name || '')
+    setFormCat(v.category || 'Springbed')
+    setFormBrand(v.brand || '')
+    setFormUnit(v.unit || 'Unit')
+    setFormVName(v.variant_name)
+    setFormCost(v.cost_price)
+    setFormSell(v.default_sell_price)
+    setFormErr('')
+  }
+
+  const openStock = (v: ProductVariant, type: 'in' | 'out') => {
+    setStockTarget({ v, type })
+    setMovQty(1)
+    setMovCost(v.cost_price)
+    setMovUpdateCost(true)
+    setMovRef('')
+    setMovNotes('')
+    setFormErr('')
+  }
+
+  const handleSaveNew = async () => {
+    if (!formCode.trim() || (!addParent && !formName.trim()) || (addParent && !formVName.trim())) {
+      setFormErr('Field bertanda * wajib diisi')
+      return
+    }
+    setSaving(true)
+    setFormErr('')
+    try {
+      if (addParent) {
+        await api.createVariant({
+          product_id: addParent.id,
+          code: formCode,
+          variant_name: formVName,
+          cost_price: formCost,
+          default_sell_price: formSell,
+          initial_stock: formInit,
+        })
+        onToast(`Jenis ${formCode.toUpperCase()} ditambahkan`)
+      } else {
+        await api.createProduct({
+          name: formName,
+          category: formCat,
+          brand: formBrand,
+          unit: formUnit,
+          code: formCode,
+          variant_name: formVName || 'Standard',
+          cost_price: formCost,
+          default_sell_price: formSell,
+          initial_stock: formInit,
+        })
+        onToast(`Barang ${formName} ditambahkan`)
+      }
+      setAddOpen(false)
+      onRefresh()
+    } catch (err) {
+      setFormErr(err instanceof Error ? err.message : 'Gagal menyimpan')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editTarget || !formName.trim()) {
+      setFormErr('Nama barang wajib diisi')
+      return
+    }
+    setSaving(true)
+    setFormErr('')
+    try {
+      await api.updateVariant(editTarget.id, {
+        product_name: formName,
+        category: formCat,
+        brand: formBrand,
+        unit: formUnit,
+        variant_name: formVName || 'Standard',
+        cost_price: formCost,
+        default_sell_price: formSell,
+      })
+      onToast(`Data ${editTarget.code} diperbarui`)
+      setEditTarget(null)
+      onRefresh()
+    } catch (err) {
+      setFormErr(err instanceof Error ? err.message : 'Gagal memperbarui')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleSaveStock = async () => {
+    if (!stockTarget || movQty <= 0) {
+      setFormErr('Jumlah minimal 1')
+      return
+    }
+    setSaving(true)
+    setFormErr('')
+    try {
+      await api.recordStock({
+        variant_id: stockTarget.v.id,
+        type: stockTarget.type,
+        qty: movQty,
+        unit_cost: movCost,
+        update_cost_price: movUpdateCost,
+        reference: movRef,
+        notes: movNotes,
+      })
+      onToast(
+        stockTarget.type === 'in'
+          ? `Stok masuk +${movQty} (${stockTarget.v.code})`
+          : `Stok keluar -${movQty} (${stockTarget.v.code})`
+      )
+      setStockTarget(null)
+      onRefresh()
+    } catch (err) {
+      setFormErr(err instanceof Error ? err.message : 'Gagal mencatat stok')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
+            Data Barang &amp; Stok
+          </h1>
+          <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
+            Kelola induk barang, jenis/varian, harga modal, harga acuan, dan stok.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="/api/export/items.xlsx"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
+          >
+            <FileSpreadsheet size={14} className="text-[#16A34A]" />
+            Export Excel (.xlsx)
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setNewCatName('')
+              setFormErr('')
+              setCatModalOpen(true)
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
+          >
+            <Tags size={14} />
+            Kelola Kategori
+          </button>
+          <button
+            type="button"
+            onClick={openNewProduct}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+          >
+            <Plus size={15} />
+            Tambah Barang
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white border border-[#E8ECF2] rounded-2xl shadow-[0_2px_12px_rgba(17,24,39,0.035)] overflow-hidden">
+        <div className="p-4 border-b border-[#E8ECF2] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-56">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8892A2]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari kode, nama, merek..."
+                className="w-full pl-8 pr-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px]"
+              />
+            </div>
+            <select
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              className="px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] bg-white cursor-pointer"
+            >
+              <option value="all">Semua Kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="text-[12px] text-[#8892A2]">{filtered.length} model barang</span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
+                <th className="py-2.5 px-3.5">Kode</th>
+                <th className="py-2.5 px-3.5">Nama Barang &amp; Jenis</th>
+                <th className="py-2.5 px-3.5">Kategori / Merek</th>
+                {isOwner && <th className="py-2.5 px-3 text-right">Modal</th>}
+                <th className="py-2.5 px-3 text-right">Jual Acuan</th>
+                <th className="py-2.5 px-2.5 text-right">Awal</th>
+                <th className="py-2.5 px-2.5 text-right">Masuk</th>
+                <th className="py-2.5 px-2.5 text-right">Keluar</th>
+                <th className="py-2.5 px-2.5 text-right">Akhir</th>
+                <th className="py-2.5 px-3.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((p) => {
+                const isMulti = p.variants.length > 1
+                const sumInit = p.variants.reduce((s, v) => s + v.initial_stock, 0)
+                const sumIn = p.variants.reduce((s, v) => s + v.stock_in, 0)
+                const sumOut = p.variants.reduce((s, v) => s + v.stock_out, 0)
+                const sumCur = p.variants.reduce((s, v) => s + v.current_stock, 0)
+
+                return (
+                  <React.Fragment key={p.id}>
+                    {isMulti && (
+                      <tr className="border-b border-[#E8ECF2] text-[13px]">
+                        <td className="py-2.5 px-3.5 text-[11.5px] text-[#8892A2] font-medium">INDUK</td>
+                        <td className="py-2.5 px-3.5 font-semibold text-[#111827]">{p.name}</td>
+                        <td className="py-2.5 px-3.5 text-[#4B5563]">
+                          {p.category} · {p.brand || '-'}
+                        </td>
+                        {isOwner && <td className="py-2.5 px-3 text-right text-[#8892A2]">—</td>}
+                        <td className="py-2.5 px-3 text-right text-[#8892A2]">—</td>
+                        <td className="py-2.5 px-2.5 text-right tabular">{sumInit}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular">{sumIn}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular">{sumOut}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular font-bold">{sumCur}</td>
+                        <td className="py-2.5 px-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openAddVariant(p)}
+                            className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] text-[11.5px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
+                          >
+                            + Jenis
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+
+                    {p.variants.map((v) => (
+                      <tr
+                        key={v.id}
+                        className={`border-b border-[#E8ECF2] text-[13px] ${
+                          isMulti ? 'bg-[#FAFBFD]' : 'hover:bg-[#F8FAFC]'
+                        }`}
+                      >
+                        <td className="py-2.5 px-3.5 tabular font-medium text-[#111827] whitespace-nowrap">
+                          {v.code}
+                        </td>
+                        <td className="py-2.5 px-3.5">
+                          {isMulti ? (
+                            <span className="pl-3 text-[#4B5563]">└ Jenis: {v.variant_name}</span>
+                          ) : (
+                            <div>
+                              <span className="font-semibold text-[#111827]">{p.name}</span>
+                              {v.variant_name !== 'Standard' && (
+                                <span className="text-[12px] text-[#8892A2]"> · {v.variant_name}</span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-[#4B5563]">
+                          {p.category} · {p.brand || '-'} ({p.unit})
+                        </td>
+                        {isOwner && (
+                          <td className="py-2.5 px-3 text-right tabular whitespace-nowrap">
+                            {rp(v.cost_price)}
+                          </td>
+                        )}
+                        <td className="py-2.5 px-3 text-right tabular whitespace-nowrap">
+                          {rp(v.default_sell_price)}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right tabular">{v.initial_stock}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular text-[#16A34A]">{v.stock_in}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular text-[#DC2626]">{v.stock_out}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular font-bold">{v.current_stock}</td>
+                        <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                          <span className="inline-flex gap-1">
+                            {!isMulti && (
+                              <button
+                                type="button"
+                                onClick={() => openAddVariant(p)}
+                                className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] hover:bg-[#F8FAFC] cursor-pointer"
+                              >
+                                + Jenis
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openStock(v, 'in')}
+                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
+                            >
+                              + Masuk
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(v)}
+                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] hover:bg-[#F8FAFC] cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal Tambah Barang / Jenis */}
+      {addOpen && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5">
+            <h2 className="text-[16px] font-bold mb-1">
+              {addParent ? `Tambah Jenis — ${addParent.name}` : 'Tambah Barang Baru'}
+            </h2>
+            <p className="text-[12px] text-[#8892A2] mb-4">Tanda * wajib diisi.</p>
+            {formErr && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
+                {formErr}
+              </div>
+            )}
+            <div className="flex flex-col gap-3">
+              {!addParent && (
+                <>
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                      Nama Barang <span className="text-[#DC2626]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      placeholder="Springbed Comforta Super"
+                      className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                        Kategori <span className="text-[#DC2626]">*</span>
+                      </label>
+                      <select
+                        value={formCat}
+                        onChange={(e) => setFormCat(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                      >
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.name}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Merek</label>
+                      <input
+                        type="text"
+                        value={formBrand}
+                        onChange={(e) => setFormBrand(e.target.value)}
+                        placeholder="Comforta"
+                        className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Satuan *</label>
+                      <select
+                        value={formUnit}
+                        onChange={(e) => setFormUnit(e.target.value)}
+                        className="w-full px-2 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                      >
+                        {UNITS.map((u) => (
+                          <option key={u}>{u}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                    Kode Barang <span className="text-[#DC2626]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={formCode}
+                    onChange={(e) => setFormCode(e.target.value)}
+                    placeholder="SPR-CMF-200"
+                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                    Nama Jenis {addParent && <span className="text-[#DC2626]">*</span>}
+                  </label>
+                  <input
+                    type="text"
+                    value={formVName}
+                    onChange={(e) => setFormVName(e.target.value)}
+                    placeholder="200×200 / Standard"
+                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Modal (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formCost}
+                    onChange={(e) => setFormCost(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Jual Acuan</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formSell}
+                    onChange={(e) => setFormSell(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Stok Awal</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formInit}
+                    onChange={(e) => setFormInit(Number(e.target.value))}
+                    className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveNew}
+                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {saving ? 'Menyimpan...' : 'Simpan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Barang / Jenis */}
+      {editTarget && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[420px] p-5">
+            <h2 className="text-[16px] font-bold mb-3">Edit Barang · {editTarget.code}</h2>
+            {formErr && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
+                {formErr}
+              </div>
+            )}
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Nama Barang *</label>
+                <input
+                  type="text"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Jenis / Varian</label>
+                  <input
+                    type="text"
+                    value={formVName}
+                    onChange={(e) => setFormVName(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Merek</label>
+                  <input
+                    type="text"
+                    value={formBrand}
+                    onChange={(e) => setFormBrand(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {isOwner && (
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Harga Modal</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={formCost}
+                      onChange={(e) => setFormCost(Number(e.target.value))}
+                      className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Harga Jual Acuan</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formSell}
+                    onChange={(e) => setFormSell(Number(e.target.value))}
+                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveEdit}
+                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+              >
+                {saving ? 'Menyimpan...' : 'Simpan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Stok Masuk / Keluar */}
+      {stockTarget && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[400px] p-5">
+            <h2 className="text-[16px] font-bold mb-1">
+              {stockTarget.type === 'in' ? 'Catat Stok Masuk' : 'Catat Stok Keluar'}
+            </h2>
+            <p className="text-[12px] text-[#8892A2] mb-4">
+              {stockTarget.v.code} · {stockTarget.v.product_name} ({stockTarget.v.variant_name}) · Stok:{' '}
+              {stockTarget.v.current_stock}
+            </p>
+            {formErr && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
+                {formErr}
+              </div>
+            )}
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Jumlah *</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={movQty}
+                  onChange={(e) => setMovQty(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                />
+              </div>
+              {stockTarget.type === 'in' && isOwner && (
+                <div>
+                  <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                    Harga Modal Kulakan (Rp)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={movCost}
+                    onChange={(e) => setMovCost(Number(e.target.value))}
+                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  />
+                  <label className="inline-flex items-center gap-2 mt-1.5 text-[12px] text-[#4B5563] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={movUpdateCost}
+                      onChange={(e) => setMovUpdateCost(e.target.checked)}
+                    />
+                    Hitung ulang harga modal rata-rata (Moving Average)
+                  </label>
+                  {movUpdateCost && movQty > 0 && (
+                    <div className="mt-1 text-[11.5px] text-[#1B6EC8] bg-[#EFF6FF] rounded-lg px-2.5 py-1.5 tabular">
+                      Modal baru:{' '}
+                      <strong>
+                        {rp(
+                          Math.floor(
+                            (Math.max(0, stockTarget.v.current_stock) * stockTarget.v.cost_price +
+                              movQty * movCost) /
+                              (Math.max(0, stockTarget.v.current_stock) + movQty)
+                          )
+                        )}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div>
+                <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                  Referensi / Surat Jalan
+                </label>
+                <input
+                  type="text"
+                  value={movRef}
+                  onChange={(e) => setMovRef(e.target.value)}
+                  placeholder="SJ-001"
+                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                type="button"
+                onClick={() => setStockTarget(null)}
+                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveStock}
+                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+              >
+                {saving ? 'Menyimpan...' : 'Simpan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Kelola Kategori */}
+      {catModalOpen && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[400px] p-5">
+            <h2 className="text-[16px] font-bold mb-1">Kelola Kategori Barang</h2>
+            <p className="text-[12px] text-[#8892A2] mb-3">
+              Tambah kategori baru (mis. Meja Rias, Nakas, Karpet).
+            </p>
+            {formErr && (
+              <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
+                {formErr}
+              </div>
+            )}
+            <div className="flex gap-2 mb-4">
+              <input
+                type="text"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="Nama kategori baru..."
+                className="flex-1 px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+              />
+              <button
+                type="button"
+                disabled={saving}
+                onClick={async () => {
+                  if (!newCatName.trim()) {
+                    setFormErr('Nama kategori wajib diisi')
+                    return
+                  }
+                  setSaving(true)
+                  setFormErr('')
+                  try {
+                    await api.createCategory(newCatName.trim())
+                    setNewCatName('')
+                    onToast('Kategori ditambahkan')
+                    onRefresh()
+                  } catch (err) {
+                    setFormErr(err instanceof Error ? err.message : 'Gagal menambah kategori')
+                  } finally {
+                    setSaving(false)
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+              >
+                Tambah
+              </button>
+            </div>
+
+            <div className="max-h-56 overflow-y-auto border border-[#E8ECF2] rounded-xl divide-y divide-[#E8ECF2]">
+              {categories.map((c) => (
+                <div key={c.id} className="flex items-center justify-between px-3 py-2 text-[13px]">
+                  <span>
+                    {c.name}{' '}
+                    <span className="text-[11.5px] text-[#8892A2]">({c.product_count} barang)</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={c.product_count > 0}
+                    title={
+                      c.product_count > 0
+                        ? `Dipakai oleh ${c.product_count} barang`
+                        : 'Hapus kategori'
+                    }
+                    onClick={async () => {
+                      try {
+                        await api.deleteCategory(c.id)
+                        onToast(`Kategori ${c.name} dihapus`)
+                        onRefresh()
+                      } catch (err) {
+                        onToast(err instanceof Error ? err.message : 'Gagal menghapus')
+                      }
+                    }}
+                    className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end mt-4">
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

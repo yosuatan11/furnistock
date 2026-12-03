@@ -1,0 +1,456 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+)
+
+func (s *SQLiteStore) ListCategories(ctx context.Context) ([]Category, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.id, c.name,
+		       COALESCE((SELECT COUNT(*) FROM products p WHERE p.category = c.name), 0) AS product_count,
+		       c.created_at
+		FROM categories c
+		ORDER BY c.id ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []Category
+	for rows.Next() {
+		var c Category
+		if err := rows.Scan(&c.ID, &c.Name, &c.ProductCount, &c.CreatedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, c)
+	}
+	return list, rows.Err()
+}
+
+func (s *SQLiteStore) CreateCategory(ctx context.Context, name string) (Category, error) {
+	clean := strings.TrimSpace(name)
+	if clean == "" {
+		return Category{}, ErrInvalidInput
+	}
+	nowStr := time.Now().Format(time.RFC3339)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO categories (name, created_at) VALUES (?, ?)`, clean, nowStr)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+			return Category{}, ErrDuplicateCode
+		}
+		return Category{}, err
+	}
+	id, _ := res.LastInsertId()
+	return Category{ID: id, Name: clean, CreatedAt: nowStr}, nil
+}
+
+func (s *SQLiteStore) DeleteCategory(ctx context.Context, id int64) error {
+	var name string
+	err := s.db.QueryRowContext(ctx, `SELECT name FROM categories WHERE id = ?`, id).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM products WHERE category = ?`, name).Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrCategoryInUse
+	}
+
+	_, err = s.db.ExecContext(ctx, `DELETE FROM categories WHERE id = ?`, id)
+	return err
+}
+
+func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, name, category, brand, unit, created_at
+		FROM products
+		ORDER BY id DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var products []Product
+	prodIdx := make(map[int64]int)
+	for rows.Next() {
+		var p Product
+		if err := rows.Scan(&p.ID, &p.Name, &p.Category, &p.Brand, &p.Unit, &p.CreatedAt); err != nil {
+			return nil, err
+		}
+		p.Variants = []ProductVariant{}
+		prodIdx[p.ID] = len(products)
+		products = append(products, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	vRows, err := s.db.QueryContext(ctx, `
+		SELECT v.id, v.product_id, p.name, p.category, p.brand, p.unit,
+		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
+		       v.initial_stock,
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0) AS stock_in,
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'out'), 0) AS stock_out,
+		       v.current_stock, v.created_at
+		FROM product_variants v
+		JOIN products p ON p.id = v.product_id
+		ORDER BY v.id ASC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer vRows.Close()
+
+	for vRows.Next() {
+		var v ProductVariant
+		if err := vRows.Scan(
+			&v.ID, &v.ProductID, &v.ProductName, &v.Category, &v.Brand, &v.Unit,
+			&v.Code, &v.VariantName, &v.CostPrice, &v.DefaultSellPrice,
+			&v.InitialStock, &v.StockIn, &v.StockOut, &v.CurrentStock, &v.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		if idx, ok := prodIdx[v.ProductID]; ok {
+			products[idx].Variants = append(products[idx].Variants, v)
+		}
+	}
+	return products, vRows.Err()
+}
+
+func (s *SQLiteStore) CreateProduct(ctx context.Context, in CreateProductInput) (Product, error) {
+	name := strings.TrimSpace(in.Name)
+	cat := strings.TrimSpace(in.Category)
+	code := strings.TrimSpace(strings.ToUpper(in.Code))
+	unit := strings.TrimSpace(in.Unit)
+	vname := strings.TrimSpace(in.VariantName)
+	if name == "" || cat == "" || code == "" {
+		return Product{}, ErrInvalidInput
+	}
+	if unit == "" {
+		unit = "Unit"
+	}
+	if vname == "" {
+		vname = "Standard"
+	}
+	if in.CostPrice < 0 || in.DefaultSellPrice < 0 || in.InitialStock < 0 {
+		return Product{}, ErrInvalidInput
+	}
+
+	nowStr := time.Now().Format(time.RFC3339)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Product{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	pr, err := tx.ExecContext(ctx,
+		`INSERT INTO products (name, category, brand, unit, created_at) VALUES (?, ?, ?, ?, ?)`,
+		name, cat, strings.TrimSpace(in.Brand), unit, nowStr,
+	)
+	if err != nil {
+		return Product{}, err
+	}
+	pid, _ := pr.LastInsertId()
+
+	vr, err := tx.ExecContext(ctx,
+		`INSERT INTO product_variants (product_id, code, variant_name, cost_price, default_sell_price, initial_stock, current_stock, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		pid, code, vname, in.CostPrice, in.DefaultSellPrice, in.InitialStock, in.InitialStock, nowStr,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+			return Product{}, ErrDuplicateCode
+		}
+		return Product{}, err
+	}
+	vid, _ := vr.LastInsertId()
+
+	if in.InitialStock > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at)
+			 VALUES (?, 'initial', ?, ?, 'STOK-AWAL', 'Stok awal barang baru', '', ?)`,
+			vid, in.InitialStock, in.CostPrice, nowStr,
+		); err != nil {
+			return Product{}, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Product{}, err
+	}
+
+	return Product{
+		ID:        pid,
+		Name:      name,
+		Category:  cat,
+		Brand:     strings.TrimSpace(in.Brand),
+		Unit:      unit,
+		CreatedAt: nowStr,
+		Variants: []ProductVariant{{
+			ID:               vid,
+			ProductID:        pid,
+			ProductName:      name,
+			Category:         cat,
+			Brand:            strings.TrimSpace(in.Brand),
+			Unit:             unit,
+			Code:             code,
+			VariantName:      vname,
+			CostPrice:        in.CostPrice,
+			DefaultSellPrice: in.DefaultSellPrice,
+			InitialStock:     in.InitialStock,
+			CurrentStock:     in.InitialStock,
+			CreatedAt:        nowStr,
+		}},
+	}, nil
+}
+
+func (s *SQLiteStore) CreateVariant(ctx context.Context, in CreateVariantInput) (ProductVariant, error) {
+	code := strings.TrimSpace(strings.ToUpper(in.Code))
+	vname := strings.TrimSpace(in.VariantName)
+	if in.ProductID <= 0 || code == "" || vname == "" || in.CostPrice < 0 || in.DefaultSellPrice < 0 || in.InitialStock < 0 {
+		return ProductVariant{}, ErrInvalidInput
+	}
+
+	var p Product
+	err := s.db.QueryRowContext(ctx, `SELECT id, name, category, brand, unit FROM products WHERE id = ?`, in.ProductID).
+		Scan(&p.ID, &p.Name, &p.Category, &p.Brand, &p.Unit)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ProductVariant{}, ErrNotFound
+	}
+	if err != nil {
+		return ProductVariant{}, err
+	}
+
+	nowStr := time.Now().Format(time.RFC3339)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	vr, err := tx.ExecContext(ctx,
+		`INSERT INTO product_variants (product_id, code, variant_name, cost_price, default_sell_price, initial_stock, current_stock, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.ProductID, code, vname, in.CostPrice, in.DefaultSellPrice, in.InitialStock, in.InitialStock, nowStr,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+			return ProductVariant{}, ErrDuplicateCode
+		}
+		return ProductVariant{}, err
+	}
+	vid, _ := vr.LastInsertId()
+
+	if in.InitialStock > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at)
+			 VALUES (?, 'initial', ?, ?, 'STOK-AWAL', 'Stok awal varian baru', '', ?)`,
+			vid, in.InitialStock, in.CostPrice, nowStr,
+		); err != nil {
+			return ProductVariant{}, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return ProductVariant{}, err
+	}
+
+	return ProductVariant{
+		ID:               vid,
+		ProductID:        p.ID,
+		ProductName:      p.Name,
+		Category:         p.Category,
+		Brand:            p.Brand,
+		Unit:             p.Unit,
+		Code:             code,
+		VariantName:      vname,
+		CostPrice:        in.CostPrice,
+		DefaultSellPrice: in.DefaultSellPrice,
+		InitialStock:     in.InitialStock,
+		CurrentStock:     in.InitialStock,
+		CreatedAt:        nowStr,
+	}, nil
+}
+
+func (s *SQLiteStore) UpdateVariant(ctx context.Context, variantID int64, in UpdateVariantInput) (ProductVariant, error) {
+	if variantID <= 0 || in.CostPrice < 0 || in.DefaultSellPrice < 0 {
+		return ProductVariant{}, ErrInvalidInput
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var productID int64
+	err = tx.QueryRowContext(ctx, `SELECT product_id FROM product_variants WHERE id = ?`, variantID).Scan(&productID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ProductVariant{}, ErrNotFound
+	}
+	if err != nil {
+		return ProductVariant{}, err
+	}
+
+	if strings.TrimSpace(in.ProductName) != "" && strings.TrimSpace(in.Category) != "" {
+		unit := strings.TrimSpace(in.Unit)
+		if unit == "" {
+			unit = "Unit"
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE products SET name = ?, category = ?, brand = ?, unit = ? WHERE id = ?`,
+			strings.TrimSpace(in.ProductName), strings.TrimSpace(in.Category), strings.TrimSpace(in.Brand), unit, productID,
+		); err != nil {
+			return ProductVariant{}, err
+		}
+	}
+
+	vname := strings.TrimSpace(in.VariantName)
+	if vname == "" {
+		vname = "Standard"
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE product_variants SET variant_name = ?, cost_price = ?, default_sell_price = ? WHERE id = ?`,
+		vname, in.CostPrice, in.DefaultSellPrice, variantID,
+	); err != nil {
+		return ProductVariant{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return ProductVariant{}, err
+	}
+
+	var out ProductVariant
+	err = s.db.QueryRowContext(ctx, `
+		SELECT v.id, v.product_id, p.name, p.category, p.brand, p.unit,
+		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
+		       v.initial_stock,
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'out'), 0),
+		       v.current_stock, v.created_at
+		FROM product_variants v
+		JOIN products p ON p.id = v.product_id
+		WHERE v.id = ?`, variantID,
+	).Scan(
+		&out.ID, &out.ProductID, &out.ProductName, &out.Category, &out.Brand, &out.Unit,
+		&out.Code, &out.VariantName, &out.CostPrice, &out.DefaultSellPrice,
+		&out.InitialStock, &out.StockIn, &out.StockOut, &out.CurrentStock, &out.CreatedAt,
+	)
+	return out, err
+}
+
+func (s *SQLiteStore) RecordStockMovement(ctx context.Context, in RecordStockInput) (StockMovement, ProductVariant, error) {
+	if in.VariantID <= 0 || in.Qty <= 0 || (in.Type != "in" && in.Type != "out") {
+		return StockMovement{}, ProductVariant{}, ErrInvalidInput
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return StockMovement{}, ProductVariant{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var curStock int
+	var curCost int64
+	var code, pname, vname string
+	err = tx.QueryRowContext(ctx, `
+		SELECT v.current_stock, v.cost_price, v.code, p.name, v.variant_name
+		FROM product_variants v
+		JOIN products p ON p.id = v.product_id
+		WHERE v.id = ?`, in.VariantID,
+	).Scan(&curStock, &curCost, &code, &pname, &vname)
+	if errors.Is(err, sql.ErrNoRows) {
+		return StockMovement{}, ProductVariant{}, ErrNotFound
+	}
+	if err != nil {
+		return StockMovement{}, ProductVariant{}, err
+	}
+
+	if in.Type == "out" && curStock < in.Qty {
+		return StockMovement{}, ProductVariant{}, ErrInsufficientStock
+	}
+	nextStock := curStock + in.Qty
+	if in.Type == "out" {
+		nextStock = curStock - in.Qty
+	}
+
+	nextCost := curCost
+	if in.Type == "in" && in.UpdateCostPrice && in.UnitCost >= 0 {
+		totalQty := curStock + in.Qty
+		if totalQty > 0 {
+			nextCost = (int64(curStock)*curCost + int64(in.Qty)*in.UnitCost) / int64(totalQty)
+		} else {
+			nextCost = in.UnitCost
+		}
+	}
+	unitCost := in.UnitCost
+	if unitCost <= 0 {
+		unitCost = curCost
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE product_variants SET current_stock = ?, cost_price = ? WHERE id = ?`,
+		nextStock, nextCost, in.VariantID,
+	); err != nil {
+		return StockMovement{}, ProductVariant{}, err
+	}
+
+	nowStr := time.Now().Format(time.RFC3339)
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.VariantID, in.Type, in.Qty, unitCost,
+		strings.TrimSpace(in.Reference), strings.TrimSpace(in.Notes), strings.TrimSpace(in.CreatedBy), nowStr,
+	)
+	if err != nil {
+		return StockMovement{}, ProductVariant{}, err
+	}
+	movID, _ := res.LastInsertId()
+
+	if err := tx.Commit(); err != nil {
+		return StockMovement{}, ProductVariant{}, err
+	}
+
+	var updated ProductVariant
+	_ = s.db.QueryRowContext(ctx, `
+		SELECT v.id, v.product_id, p.name, p.category, p.brand, p.unit,
+		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
+		       v.initial_stock,
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'out'), 0),
+		       v.current_stock, v.created_at
+		FROM product_variants v
+		JOIN products p ON p.id = v.product_id
+		WHERE v.id = ?`, in.VariantID,
+	).Scan(
+		&updated.ID, &updated.ProductID, &updated.ProductName, &updated.Category, &updated.Brand, &updated.Unit,
+		&updated.Code, &updated.VariantName, &updated.CostPrice, &updated.DefaultSellPrice,
+		&updated.InitialStock, &updated.StockIn, &updated.StockOut, &updated.CurrentStock, &updated.CreatedAt,
+	)
+
+	mov := StockMovement{
+		ID:          movID,
+		VariantID:   in.VariantID,
+		VariantCode: code,
+		ItemName:    pname + " — " + vname,
+		Type:        in.Type,
+		Qty:         in.Qty,
+		UnitCost:    unitCost,
+		Reference:   strings.TrimSpace(in.Reference),
+		Notes:       strings.TrimSpace(in.Notes),
+		CreatedBy:   strings.TrimSpace(in.CreatedBy),
+		CreatedAt:   nowStr,
+	}
+	return mov, updated, nil
+}

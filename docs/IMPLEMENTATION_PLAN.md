@@ -1,0 +1,58 @@
+# Rencana Implementasi FurniStock (Bertahap)
+
+> Stack: **Go (`chi/v5`) + SQLite (`modernc.org/sqlite`, WAL Mode) + `excelize/v2` + React/TypeScript/Vite/Tailwind (`//go:embed`)**
+> Target desain: **Inter + Soft Bento** sesuai mockup yang sudah disetujui, *mobile-first* untuk HP & Laptop.
+
+---
+
+## Tahap 1 — Fondasi Backend, Database & Autentikasi *(Selesai)*
+- [x] Buat interface repository (`internal/store/store.go`) agar logika bisnis terpisah dari SQLite (siap migrasi ke PostgreSQL jika dibutuhkan).
+- [x] Implementasi `SQLiteStore` (`internal/store/sqlite.go`) dengan `WAL mode`, foreign key, dan tabel:
+  - `users`, `sessions` (sesi `HttpOnly` 30 hari)
+  - `products` (induk barang) & `product_variants` (jenis/varian, kode, harga modal, harga acuan, stok awal/akhir)
+  - `stock_movements` (riwayat stok awal, masuk, keluar)
+  - `sales`, `sale_items` (snapshot `cost_price`), `sale_payments` (split payment & pelunasan)
+  - `expenses` (pengeluaran toko)
+- [x] Endpoint Auth & User (`internal/api/handlers.go`):
+  - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/password`
+  - `GET/POST/DELETE /api/users` (khusus `owner`)
+- [x] Verifikasi: `go test -v ./...` lolos (`TestPhase1AuthAndUsers` PASS).
+
+---
+
+## Tahap 2 — Data Barang (Induk + Jenis) & Setup Frontend *(Selesai)*
+- [x] Endpoint Kategori, Barang & Stok (`internal/store/product_store.go`, `internal/api/product_handlers.go`):
+  - `GET/POST/DELETE /api/categories` (kelola kategori dinamis: tampilkan jumlah barang per kategori & tolak hapus jika masih dipakai barang)
+  - `GET /api/products` (mengembalikan induk beserta daftar varian & ringkasan `awal / masuk / keluar / akhir`, harga modal otomatis disembunyikan untuk `staff`)
+  - `POST /api/products`, `POST /api/variants`, `PUT /api/variants/{id}`
+  - `POST /api/stock-movements` (catat stok masuk kulakan + opsi update harga modal, atau stok keluar manual)
+- [x] Setup project frontend (`web/`): Vite + React + TypeScript + Tailwind v4 + font **Inter** + komponen **Soft Bento**.
+- [x] Implementasi Layar **Login** & Layar **Data Barang & Stok** (search, filter kategori, baris Induk + Jenis, aksi `+ Jenis`, `+ Masuk`, `Edit`).
+- [x] Verifikasi: `go test -v ./...` lolos (`TestPhase1AuthAndUsers` & `TestPhase2ProductsAndStock`), live di `https://furnistock.yosua.web.id` (`HTTP 200`).
+
+---
+
+## Tahap 3 — Penjualan Harian (POS Cepat), Split Payment, Piutang & Pengeluaran *(Selesai)*
+- [x] Endpoint Transaksi & Keuangan (`internal/store/sales_store.go`, `internal/api/sales_handlers.go`):
+  - `POST /api/sales` (multi-item, harga jual fleksibel, snapshot harga modal, multi-row `sale_payments`, hitung `paid_amount` & status `paid`/`partial`/`credit`, kurangi stok secara atomik)
+  - `GET /api/sales`, `POST /api/sales/{id}/payments` (pelunasan bertahap), `POST /api/sales/{id}/void` (retur & kembalikan stok)
+  - `GET/POST /api/expenses` (pengeluaran operasional toko)
+- [x] Implementasi Layar **Penjualan Harian** ([SalesView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/SalesView.tsx)):
+  - Smart Search Picker + sisa stok + 3 chip cepat
+  - Stepper `-` `+` jumlah, harga jual fleksibel + peringatan di bawah modal, toggle `Sembunyikan Modal`
+  - Preset pembayaran 1-tap (`Lunas Cash`, `Transfer`, `QRIS`, `Cash + Transfer`, `DP`, `Kredit`) + multi-baris pembayaran
+  - Modal **Nota Siap Kirim (Salin Teks WA & Cetak)** + daftar transaksi & tombol `Retur`
+- [x] Implementasi Layar **Piutang & Pengeluaran Toko** ([FinanceView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/FinanceView.tsx)).
+- [x] Verifikasi: `go test -v ./...` lolos (`TestPhase3SalesPaymentsAndExpenses` PASS) & live di `https://furnistock.yosua.web.id`.
+
+---
+
+## Tahap 4 — Moving Average Cost, Laporan Harian/Bulanan, Ekspor `.xlsx` & Deploy
+- [x] **Moving Average Cost**: Hitung rata-rata tertimbang harga modal otomatis saat **Stok Masuk** (`((stok_lama * modal_lama) + (qty_masuk * harga_beli)) / (stok_lama + qty_masuk)`).
+- [x] Endpoint Laporan & Ekspor Excel (`internal/store/report_store.go`, `internal/api/report_handlers.go`, `internal/api/excel.go`):
+  - `GET /api/reports/daily?date=YYYY-MM-DD` (omzet, barang terjual, modal keluar, laba kotor, rincian kas `penjualan baru` vs `pelunasan piutang lama`, piutang baru, pengeluaran toko)
+  - `GET /api/reports/monthly?month=YYYY-MM` (omzet, modal, laba kotor, laba bersih setelah pengeluaran, total per metode bayar, rekap terjual per kategori)
+  - `GET /api/export/items.xlsx`, `GET /api/export/report.xlsx` (file `.xlsx` asli via `excelize/v2`)
+  - `GET /api/backup` (download `furnistock.db`, khusus `owner`)
+- [x] Implementasi Layar **Laporan & Excel** (`ReportsView.tsx`), preview Moving Average Cost di `ItemsView.tsx`, serta Manajemen Staf (`+ Tambah Staf` & `Hapus`) di `App.tsx`.
+- [x] Build single binary (`npm run build` + `go build`), aktifkan `furnistock.service` (`systemd`), verifikasi live di `https://furnistock.yosua.web.id`, dan push ke GitHub.
