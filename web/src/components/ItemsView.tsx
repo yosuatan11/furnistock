@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react'
 import { FileSpreadsheet, Plus, RotateCcw, Search, Tags, Trash2 } from 'lucide-react'
 import { api, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
+import { dict, type Lang } from '../i18n'
 
 interface ItemsViewProps {
   products: Product[]
   categories: Category[]
   isOwner: boolean
+  lang: Lang
   onRefresh: () => void
   onToast: (msg: string) => void
 }
@@ -16,9 +18,11 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   products,
   categories,
   isOwner,
+  lang,
   onRefresh,
   onToast,
 }) => {
+  const t = dict[lang]
   const [search, setSearch] = useState('')
   const [catFilter, setCatFilter] = useState('all')
 
@@ -235,10 +239,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            Data Barang &amp; Stok
+            {t.title_items}
           </h1>
           <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
-            Kelola induk barang, jenis/varian, harga modal, harga acuan, dan stok.
+            {t.items_subtitle}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -247,7 +251,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
           >
             <FileSpreadsheet size={14} className="text-[#16A34A]" />
-            Export Excel (.xlsx)
+            {t.items_export}
           </a>
           <button
             type="button"
@@ -259,7 +263,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
           >
             <Tags size={14} />
-            Kelola Kategori
+            {t.items_manage_cat}
           </button>
           <button
             type="button"
@@ -267,7 +271,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
           >
             <Plus size={15} />
-            Tambah Barang
+            {t.items_add}
           </button>
         </div>
       </div>
@@ -281,7 +285,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari kode, nama, merek..."
+                placeholder={t.items_search_ph}
                 className="w-full pl-8 pr-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px]"
               />
             </div>
@@ -290,7 +294,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               onChange={(e) => setCatFilter(e.target.value)}
               className="px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] bg-white cursor-pointer"
             >
-              <option value="all">Semua Kategori</option>
+              <option value="all">{t.items_all_cat}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.name}>
                   {c.name}
@@ -303,16 +307,18 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 setSearch('')
                 setCatFilter('all')
                 onRefresh()
-                onToast('List barang di-reset')
+                onToast(lang === 'id' ? 'List barang di-reset' : 'Item list reset')
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] font-medium bg-white text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
               title="Reset pencarian, filter & muat ulang list"
             >
               <RotateCcw size={13} />
-              Reset List
+              {t.items_reset}
             </button>
           </div>
-          <span className="text-[12px] text-[#8892A2]">{filtered.length} model barang</span>
+          <span className="text-[12px] text-[#8892A2]">
+            {filtered.length} {t.items_models}
+          </span>
         </div>
 
         <div className="overflow-x-auto">

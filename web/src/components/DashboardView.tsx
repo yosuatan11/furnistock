@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, CreditCard, Package, TrendingUp, Wallet } from 'lucide-react'
 import { api, rp, type DailyReport, type MonthlyReport, type Product, type Sale } from '../api'
+import { dict, type Lang } from '../i18n'
 
 interface DashboardViewProps {
   products: Product[]
   sales: Sale[]
   receivables: Sale[]
   isOwner: boolean
+  lang: Lang
   onNavigate: (tab: 'items' | 'sales' | 'finance' | 'reports') => void
 }
 
@@ -21,8 +23,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   sales,
   receivables,
   isOwner,
+  lang,
   onNavigate,
 }) => {
+  const t = dict[lang]
   const today = todayISO()
   const month = today.slice(0, 7)
 
@@ -94,10 +98,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            Ringkasan Toko
+            {t.title_dashboard}
           </h1>
           <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
-            Pantau omzet, stok menipis, dan piutang aktif hari ini ({today}).
+            {t.dash_subtitle} ({today}).
           </p>
         </div>
         <button
@@ -105,7 +109,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() => onNavigate('sales')}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
         >
-          + Buat Penjualan Baru
+          {t.dash_new_sale}
         </button>
       </div>
 
@@ -113,63 +117,65 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
-            <span>Omzet Hari Ini</span>
+            <span>{t.dash_today_sales}</span>
             <Wallet size={14} className="text-[#2584E8]" />
           </div>
           <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
             {rp(isOwner && daily ? daily.total_sales : todaySalesFallback)}
           </div>
           <div className="text-[11.5px] text-[#8892A2] mt-0.5">
-            {isOwner && daily ? `${daily.total_units_sold} unit terjual` : `Tanggal ${today}`}
+            {isOwner && daily ? `${daily.total_units_sold} unit` : `${today}`}
           </div>
         </div>
 
         {isOwner ? (
           <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
             <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
-              <span>Omzet Bulan Ini</span>
+              <span>{t.dash_month_sales}</span>
               <TrendingUp size={14} className="text-[#16A34A]" />
             </div>
             <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
               {rp(monthly?.total_sales ?? 0)}
             </div>
             <div className="text-[11.5px] text-[#16A34A] font-medium mt-0.5 tabular">
-              Laba Bersih: {rp(monthly?.net_profit ?? 0)}
+              {t.dash_net_profit}: {rp(monthly?.net_profit ?? 0)}
             </div>
           </div>
         ) : (
           <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
             <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
-              <span>Total Barang</span>
+              <span>{t.dash_total_items}</span>
               <Package size={14} className="text-[#2584E8]" />
             </div>
             <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-              {products.length} Produk
+              {products.length}
             </div>
-            <div className="text-[11.5px] text-[#8892A2] mt-0.5">{totalVariants} varian aktif</div>
+            <div className="text-[11.5px] text-[#8892A2] mt-0.5">{totalVariants} variants</div>
           </div>
         )}
 
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
-            <span>Piutang Belum Lunas</span>
+            <span>{t.dash_receivables}</span>
             <CreditCard size={14} className="text-[#D97706]" />
           </div>
           <div className="text-[20px] font-bold text-[#D97706] tabular mt-1">
             {rp(totalReceivable)}
           </div>
-          <div className="text-[11.5px] text-[#8892A2] mt-0.5">{receivables.length} nota aktif</div>
+          <div className="text-[11.5px] text-[#8892A2] mt-0.5">
+            {receivables.length} {t.dash_active_invoices}
+          </div>
         </div>
 
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
-            <span>Stok Menipis (&le; 2)</span>
+            <span>{t.dash_low_stock}</span>
             <AlertTriangle size={14} className="text-[#DC2626]" />
           </div>
           <div className="text-[20px] font-bold text-[#DC2626] tabular mt-1">
-            {lowStockVariants.length} Varian
+            {lowStockVariants.length}
           </div>
-          <div className="text-[11.5px] text-[#8892A2] mt-0.5">Perlu restock segera</div>
+          <div className="text-[11.5px] text-[#8892A2] mt-0.5">{t.dash_restock_soon}</div>
         </div>
       </div>
 
@@ -177,18 +183,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[14px] font-bold text-[#111827] m-0">Peringatan Stok Menipis</h2>
+            <h2 className="text-[14px] font-bold text-[#111827] m-0">{t.dash_low_stock_title}</h2>
             <button
               type="button"
               onClick={() => onNavigate('items')}
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#2584E8] bg-transparent border-0 cursor-pointer"
             >
-              Kelola Barang <ArrowRight size={13} />
+              {t.dash_manage_items} <ArrowRight size={13} />
             </button>
           </div>
           {lowStockVariants.length === 0 ? (
             <div className="text-[12.5px] text-[#8892A2] py-4 text-center">
-              Semua stok varian aman (&gt; 2).
+              {t.dash_all_stock_safe}
             </div>
           ) : (
             <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -218,18 +224,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[14px] font-bold text-[#111827] m-0">Piutang Aktif Terbaru</h2>
+            <h2 className="text-[14px] font-bold text-[#111827] m-0">{t.dash_receivables_title}</h2>
             <button
               type="button"
               onClick={() => onNavigate('finance')}
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#2584E8] bg-transparent border-0 cursor-pointer"
             >
-              Lihat Piutang <ArrowRight size={13} />
+              {t.dash_view_receivables} <ArrowRight size={13} />
             </button>
           </div>
           {receivables.length === 0 ? (
             <div className="text-[12.5px] text-[#8892A2] py-4 text-center">
-              Tidak ada piutang belum lunas.
+              {t.dash_no_receivables}
             </div>
           ) : (
             <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -261,14 +267,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <div className="flex items-center justify-between mb-2.5">
             <h2 className="text-[14px] font-bold text-[#111827] m-0">
-              Kategori Terlaris Bulan Ini ({monthly.month})
+              {t.dash_top_cat} ({monthly.month})
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('reports')}
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#2584E8] bg-transparent border-0 cursor-pointer"
             >
-              Detail Laporan <ArrowRight size={13} />
+              {t.dash_detail_report} <ArrowRight size={13} />
             </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">

@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Plus, Printer, Search, Trash2, Copy } from 'lucide-react'
 import { api, rp, type Product, type ProductVariant, type Sale } from '../api'
+import { dict, type Lang } from '../i18n'
 
 interface SalesViewProps {
   products: Product[]
   sales: Sale[]
   isOwner: boolean
+  lang: Lang
   onRefresh: () => void
   onToast: (msg: string) => void
 }
@@ -28,9 +30,11 @@ export const SalesView: React.FC<SalesViewProps> = ({
   products,
   sales,
   isOwner,
+  lang,
   onRefresh,
   onToast,
 }) => {
+  const t = dict[lang]
   const allVariants = useMemo(() => products.flatMap((p) => p.variants), [products])
   const [saleDate, setSaleDate] = useState(todayStr)
   const [customerName, setCustomerName] = useState('')
@@ -230,10 +234,10 @@ export const SalesView: React.FC<SalesViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            Penjualan Harian
+            {t.title_sales}
           </h1>
           <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
-            Cari &amp; tap barang, atur harga jual fleksibel, lalu pilih cara bayar.
+            {t.sales_subtitle}
           </p>
         </div>
         {isOwner && (
@@ -243,7 +247,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D5DCE6] bg-white text-[12.5px] font-medium cursor-pointer"
           >
             {hideCost ? <Eye size={14} /> : <EyeOff size={14} />}
-            {hideCost ? 'Tampilkan Modal' : 'Sembunyikan Modal'}
+            {hideCost ? t.sales_show_cost : t.sales_hide_cost}
           </button>
         )}
       </div>

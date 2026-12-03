@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Database, FileSpreadsheet, TrendingUp, Wallet } from 'lucide-react'
 import { api, rp, type DailyReport, type MonthlyReport } from '../api'
+import { dict, type Lang } from '../i18n'
 
 interface ReportsViewProps {
   isOwner: boolean
+  lang: Lang
   onToast: (msg: string) => void
 }
 
@@ -13,7 +15,8 @@ function todayISO() {
   return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10)
 }
 
-export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, onToast }) => {
+export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast }) => {
+  const t = dict[lang]
   const [date, setDate] = useState(todayISO)
   const [month, setMonth] = useState(() => todayISO().slice(0, 7))
   const [daily, setDaily] = useState<DailyReport | null>(null)
@@ -47,10 +50,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, onToast }) =>
   if (!isOwner) {
     return (
       <div className="bg-white border border-[#E8ECF2] rounded-2xl p-8 text-center shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-        <h2 className="text-[18px] font-bold mb-1">Akses Terbatas</h2>
-        <p className="text-[13px] text-[#8892A2]">
-          Laporan laba rugi, HPP, dan ekspor Excel khusus untuk akun Owner.
-        </p>
+        <h2 className="text-[18px] font-bold mb-1">{t.reports_restricted_title}</h2>
+        <p className="text-[13px] text-[#8892A2]">{t.reports_restricted_desc}</p>
       </div>
     )
   }
@@ -65,10 +66,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, onToast }) =>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            Laporan &amp; Ekspor Excel
+            {t.title_reports}
           </h1>
           <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
-            Ringkasan omzet harian, pelunasan piutang, laba bersih bulanan &amp; backup database.
+            {t.reports_subtitle}
           </p>
         </div>
 
@@ -94,14 +95,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, onToast }) =>
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold no-underline"
           >
             <FileSpreadsheet size={14} />
-            Export Laporan (.xlsx)
+            {t.reports_export}
           </a>
           <a
             href="/api/backup"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
           >
             <Database size={14} className="text-[#4B5563]" />
-            Backup DB
+            {t.reports_backup}
           </a>
         </div>
       </div>

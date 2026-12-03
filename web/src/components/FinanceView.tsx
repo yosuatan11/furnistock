@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
 import { api, rp, type Expense, type ExpenseCategory, type Sale } from '../api'
+import { dict, type Lang } from '../i18n'
 
 interface FinanceViewProps {
   receivables: Sale[]
   expenses: Expense[]
   expenseCategories: ExpenseCategory[]
   isOwner: boolean
+  lang: Lang
   onRefresh: () => void
   onToast: (msg: string) => void
 }
@@ -18,9 +20,11 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   expenses,
   expenseCategories,
   isOwner,
+  lang,
   onRefresh,
   onToast,
 }) => {
+  const t = dict[lang]
   const [settleTarget, setSettleTarget] = useState<Sale | null>(null)
   const [settleMethod, setSettleMethod] = useState<'cash' | 'transfer' | 'qris'>('transfer')
   const [settleAmt, setSettleAmt] = useState(0)
@@ -109,10 +113,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            Piutang &amp; Pengeluaran Toko
+            {t.finance_title}
           </h1>
           <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
-            Catat pelunasan kredit/DP pelanggan dan kelola biaya operasional harian.
+            {t.finance_subtitle}
           </p>
         </div>
         <span className="px-3 py-1.5 rounded-full bg-[#FFFBEB] text-[#D97706] text-[12px] font-semibold tabular">

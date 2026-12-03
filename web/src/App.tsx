@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, CreditCard, KeyRound, LayoutDashboard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
 import { api, type Category, type Expense, type ExpenseCategory, type Product, type Sale, type User } from './api'
+import { dict, getInitialLang, saveLang, type Lang } from './i18n'
 import { LoginView } from './components/LoginView'
 import { DashboardView } from './components/DashboardView'
 import { ItemsView } from './components/ItemsView'
@@ -19,7 +20,17 @@ function readTabFromHash(): Tab {
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authChecking, setAuthChecking] = useState(true)
+  const [lang, setLang] = useState<Lang>(getInitialLang)
   const [tab, setTab] = useState<Tab>(readTabFromHash)
+
+  const toggleLang = useCallback(() => {
+    setLang((prev) => {
+      const next: Lang = prev === 'id' ? 'en' : 'id'
+      saveLang(next)
+      return next
+    })
+  }, [])
+  const t = dict[lang]
 
   useEffect(() => {
     if (window.location.hash !== `#${tab}`) {
@@ -112,6 +123,8 @@ export default function App() {
   if (!user) {
     return (
       <LoginView
+        lang={lang}
+        onToggleLang={toggleLang}
         onSuccess={(u) => {
           setUser(u)
           void loadAll()
@@ -122,20 +135,41 @@ export default function App() {
   }
 
   const isOwner = user.role === 'owner'
+  const pageTitleMap: Record<Tab, string> = {
+    dashboard: t.title_dashboard,
+    items: t.title_items,
+    sales: t.title_sales,
+    finance: t.title_finance,
+    reports: t.title_reports,
+    users: t.title_users,
+  }
+  const pageTitle = pageTitleMap[tab]
 
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-[#111827]">
       {/* Top Bar */}
-      <header className="bg-white border-b border-[#E8ECF2] sticky top-0 z-30">
-        <div className="max-w-[1320px] mx-auto px-5 h-[62px] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 font-bold text-[16px] tracking-tight">
-            <span className="w-[30px] h-[30px] rounded-full bg-gradient-to-br from-[#4DA3FF] to-[#1D7AFC] text-white grid place-items-center text-[14px]">
+      <header className="bg-white border-b border-[#E8ECF2] sticky top-0 z-30 print:hidden">
+        <div className="max-w-[1320px] mx-auto px-4 md:px-5 h-[62px] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-[30px] h-[30px] shrink-0 rounded-full bg-gradient-to-br from-[#4DA3FF] to-[#1D7AFC] text-white grid place-items-center text-[14px] font-bold">
               F
             </span>
-            <span>FurniStock</span>
+            <span className="font-bold text-[16px] tracking-tight hidden sm:inline">FurniStock</span>
+            <span className="text-[#D5DCE6] hidden sm:inline">/</span>
+            <span className="text-[13px] sm:text-[14px] font-semibold text-[#1B6EC8] truncate">
+              {pageTitle}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleLang}
+              title={lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
+              className="px-2.5 h-9 rounded-full border border-[#E8ECF2] bg-white text-[11px] font-bold text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
+            >
+              {lang.toUpperCase()}
+            </button>
             <div className="flex items-center gap-2.5 px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E8ECF2]">
               <span className="w-7 h-7 rounded-full bg-[#1E293B] text-white grid place-items-center text-[11px] font-bold">
                 {user.display_name.slice(0, 2).toUpperCase()}
@@ -152,7 +186,7 @@ export default function App() {
                 setNewPw('')
                 setPwOpen(true)
               }}
-              title="Ganti Password"
+              title={t.change_password}
               className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
             >
               <KeyRound size={15} />
@@ -160,7 +194,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              title="Keluar"
+              title={t.logout}
               className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
             >
               <LogOut size={15} />
@@ -255,6 +289,7 @@ export default function App() {
               sales={sales}
               receivables={receivables}
               isOwner={isOwner}
+              lang={lang}
               onNavigate={(t) => setTab(t)}
             />
           )}
@@ -264,6 +299,7 @@ export default function App() {
               products={products}
               sales={sales}
               isOwner={isOwner}
+              lang={lang}
               onRefresh={() => void loadAll()}
               onToast={showToast}
             />
@@ -274,6 +310,7 @@ export default function App() {
               products={products}
               categories={categories}
               isOwner={isOwner}
+              lang={lang}
               onRefresh={() => void loadAll()}
               onToast={showToast}
             />
@@ -285,6 +322,7 @@ export default function App() {
               expenses={expenses}
               expenseCategories={expenseCategories}
               isOwner={isOwner}
+              lang={lang}
               onRefresh={() => void loadAll()}
               onToast={showToast}
             />
@@ -391,47 +429,78 @@ export default function App() {
             </div>
           )}
 
-          {tab === 'reports' && <ReportsView isOwner={isOwner} onToast={showToast} />}
+          {tab === 'reports' && <ReportsView isOwner={isOwner} lang={lang} onToast={showToast} />}
         </main>
       </div>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E8ECF2] grid grid-cols-5 z-40">
+      <nav
+        className={`md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E8ECF2] grid z-40 print:hidden ${
+          isOwner ? 'grid-cols-6' : 'grid-cols-5'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setTab('dashboard')}
-          className={`py-2.5 text-[11px] font-medium ${tab === 'dashboard' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
+            tab === 'dashboard' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          }`}
         >
-          Ringkas
+          <LayoutDashboard size={16} />
+          <span>{t.nav_dashboard}</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('items')}
-          className={`py-2.5 text-[11px] font-medium ${tab === 'items' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
+            tab === 'items' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          }`}
         >
-          Barang
+          <Package size={16} />
+          <span>{t.nav_items}</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('sales')}
-          className={`py-2.5 text-[11px] font-medium ${tab === 'sales' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
+            tab === 'sales' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          }`}
         >
-          Jual
+          <ShoppingBag size={16} />
+          <span>{t.nav_sales}</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('finance')}
-          className={`py-2.5 text-[11px] font-medium ${tab === 'finance' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
+            tab === 'finance' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          }`}
         >
-          Piutang
+          <CreditCard size={16} />
+          <span>{t.nav_finance}</span>
         </button>
         <button
           type="button"
           onClick={() => setTab('reports')}
-          className={`py-2.5 text-[11px] font-medium ${tab === 'reports' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
+            tab === 'reports' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          }`}
         >
-          Laporan
+          <BarChart3 size={16} />
+          <span>{t.nav_reports}</span>
         </button>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => setTab('users')}
+            className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
+              tab === 'users' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+            }`}
+          >
+            <Users size={16} />
+            <span>{t.nav_users}</span>
+          </button>
+        )}
       </nav>
 
       {pwOpen && (

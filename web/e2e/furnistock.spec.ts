@@ -5,7 +5,7 @@ async function login(page: Page, username: string, password: string) {
   await page.locator('#login-u').fill(username)
   await page.locator('#login-p').fill(password)
   await page.getByRole('button', { name: 'Masuk' }).click()
-  await expect(page.getByText('Ringkasan Toko')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ringkasan Toko' })).toBeVisible()
 }
 
 test.describe('FurniStock E2E (Headless Chromium)', () => {
@@ -20,11 +20,11 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
   test('TC-02: Kelola Kategori & Proteksi Hapus Kategori Terpakai', async ({ page }) => {
     await login(page, 'admin', 'furnistock123')
     await page.getByTitle('Data Barang & Stok').click()
-    await expect(page.getByText('Data Barang & Stok')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Data Barang & Stok' })).toBeVisible()
 
     // Refresh halaman harus tetap di Data Barang & Stok (#items)
     await page.reload()
-    await expect(page.getByText('Data Barang & Stok')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Data Barang & Stok' })).toBeVisible()
 
     // Uji Reset List mengosongkan pencarian & filter
     const searchInput = page.getByPlaceholder('Cari kode, nama, merek...')
@@ -242,5 +242,28 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await modal.getByRole('button', { name: 'Tambah' }).click()
     await expect(modal.getByText('Iklan E2E')).toBeVisible()
     await modal.getByRole('button', { name: 'Tutup' }).click()
+  })
+
+  test('TC-10: Sticky Page Title, Mobile Bottom Nav Icons & Multibahasa (ID/EN)', async ({ page }) => {
+    await login(page, 'admin', 'furnistock123')
+
+    // Sticky page title di header
+    await expect(page.locator('header')).toContainText('Ringkasan Toko')
+    await page.getByTitle('Data Barang & Stok').click()
+    await expect(page.locator('header')).toContainText('Data Barang & Stok')
+
+    // Switch bahasa ID -> EN & cek persistensi setelah reload
+    await page.getByRole('button', { name: 'ID', exact: true }).click()
+    await expect(page.locator('header')).toContainText('Items & Inventory')
+    await page.reload()
+    await expect(page.locator('header')).toContainText('Items & Inventory')
+
+    // Mobile viewport: bottom nav punya ikon SVG
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('nav svg')).toHaveCount(6)
+
+    // Kembalikan ke ID
+    await page.getByRole('button', { name: 'EN', exact: true }).click()
+    await expect(page.locator('header')).toContainText('Data Barang & Stok')
   })
 })

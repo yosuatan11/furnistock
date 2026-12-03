@@ -80,10 +80,11 @@
 
 ---
 
-## Tahap 7 — Mobile Bottom Nav Icons & Multibahasa (ID / EN) *(Rencana / Diskusi)*
-- [ ] **Ikon di Mobile Bottom Nav** ([App.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/App.tsx)): tampilkan ikon Lucide (`LayoutDashboard`, `Package`, `ShoppingBag`, `CreditCard`, `BarChart3`) di atas label pada navigasi bawah HP.
-- [ ] **Sistem Multibahasa (`ID` / `EN`)**:
-  - Kamus terjemahan ringan di `web/src/i18n.ts` (`id` default, `en` English) + `localStorage` persistence.
-  - Tombol switch bahasa (`ID | EN`) di top bar (dan halaman Login).
+## Tahap 7 — Sticky Page Title, Mobile Bottom Nav Icons & Multibahasa (ID / EN) *(Selesai)*
+- [x] **Sticky Page Title di Top Bar** ([App.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/App.tsx)): tampilkan judul halaman aktif di sebelah logo **FurniStock** pada header `sticky top-0`.
+- [x] **Ikon di Mobile Bottom Nav** ([App.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/App.tsx)): tampilkan ikon Lucide (`LayoutDashboard`, `Package`, `ShoppingBag`, `CreditCard`, `BarChart3`, dan `Users` khusus Owner) di atas label pada navigasi bawah HP.
+- [x] **Sistem Multibahasa (`ID` / `EN`)**:
+  - Kamus terjemahan di `web/src/i18n.ts` (`id` default, `en` English) + `localStorage` persistence.
+  - Tombol switch bahasa (`ID | EN`) di top bar & halaman Login.
   - Terjemahan UI di `LoginView`, `App`, `DashboardView`, `ItemsView`, `SalesView`, `FinanceView`, dan `ReportsView`.
-- [ ] Verifikasi: build single binary, Playwright E2E, restart `furnistock.service`, dan push ke GitHub.
+- [x] Verifikasi: build single binary, Playwright E2E (`TC-01`–`TC-10`), restart `furnistock.service`, dan push ke GitHub.
