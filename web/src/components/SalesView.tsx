@@ -186,18 +186,43 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
   const buildWaText = (s: Sale) => {
     const itemLines = s.items
-      .map(
-        (i) =>
-          `- ${i.product_name}${i.variant_name !== 'Standard' ? ` (${i.variant_name})` : ''} × ${i.qty} ${i.unit} = ${rp(i.subtotal_sell)}`
-      )
+      .map((i, idx) => {
+        const variant = i.variant_name && i.variant_name !== 'Standard' ? ` (${i.variant_name})` : ''
+        return `${idx + 1}. *${i.product_name}${variant}*\n   ${i.qty} ${i.unit} × ${rp(i.sell_price)} = *${rp(i.subtotal_sell)}*`
+      })
       .join('\n')
     const payLines =
       s.payments.length > 0
-        ? s.payments.map((p) => `  • ${p.method.toUpperCase()}: ${rp(p.amount)}`).join('\n')
-        : '  • Belum ada pembayaran (Kredit)'
-    return `*NOTA FURNISTOCK*\nNo: ${s.invoice_no}\nTanggal: ${s.sale_date}\nPelanggan: ${s.customer_name}\n\n${itemLines}\n\nTotal: ${rp(s.total_amount)}\nPembayaran:\n${payLines}\n${
-      s.remaining > 0 ? `Sisa Piutang: ${rp(s.remaining)}` : 'Status: LUNAS'
-    }`
+        ? s.payments
+            .map((p) => `• ${p.method.toUpperCase()} (${p.payment_date}): ${rp(p.amount)}`)
+            .join('\n')
+        : '• Belum ada pembayaran (Kredit)'
+    const statusLine =
+      s.status === 'void'
+        ? 'Status: *RETUR / BATAL*'
+        : s.remaining > 0
+          ? `Terbayar: ${rp(s.paid_amount)}\n*Sisa Piutang: ${rp(s.remaining)}*`
+          : `Terbayar: ${rp(s.paid_amount)}\nStatus: *LUNAS*`
+
+    return [
+      '*NOTA PENJUALAN — FURNISTOCK*',
+      '--------------------------------',
+      `No. Nota : ${s.invoice_no}`,
+      `Tanggal  : ${s.sale_date}`,
+      `Pelanggan: ${s.customer_name || 'Pelanggan Umum'}`,
+      '--------------------------------',
+      itemLines,
+      '--------------------------------',
+      `*TOTAL: ${rp(s.total_amount)}*`,
+      '',
+      '*Pembayaran:*',
+      payLines,
+      statusLine,
+      s.notes ? `\nCatatan: ${s.notes}` : '',
+      '\nTerima kasih telah berbelanja!',
+    ]
+      .filter(Boolean)
+      .join('\n')
   }
 
   return (
@@ -670,9 +695,9 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
       {/* WA / Print Nota Modal */}
       {waSale && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[420px] p-5">
-            <div className="flex items-center justify-between mb-3">
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4 print:static print:bg-white print:p-0">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[460px] p-5 max-h-[90vh] overflow-y-auto print:border-0 print:rounded-none print:max-w-none print:p-0">
+            <div className="flex items-center justify-between mb-3 print:hidden">
               <h3 className="text-[15px] font-bold m-0">Nota Siap Kirim (WA / Cetak)</h3>
               <button
                 type="button"
@@ -682,10 +707,89 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 Tutup
               </button>
             </div>
-            <pre className="bg-[#F8FAFC] border border-[#E8ECF2] rounded-xl p-3 text-[12px] whitespace-pre-wrap mb-3 font-sans">
-              {buildWaText(waSale)}
-            </pre>
-            <div className="flex gap-2">
+
+            {/* Visual Receipt */}
+            <div className="border border-[#E8ECF2] rounded-xl p-4 bg-[#FAFBFC] text-[12.5px] text-[#111827] mb-3.5 print:border-0 print:bg-white print:p-2">
+              <div className="flex items-start justify-between border-b border-dashed border-[#D5DCE6] pb-3 mb-3">
+                <div>
+                  <div className="text-[16px] font-extrabold tracking-tight text-[#111827]">
+                    FURNISTOCK
+                  </div>
+                  <div className="text-[11px] text-[#8892A2]">Nota Penjualan Toko Furniture</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold tabular text-[12px]">{waSale.invoice_no}</div>
+                  <div className="text-[11px] text-[#8892A2] tabular">{waSale.sale_date}</div>
+                </div>
+              </div>
+
+              <div className="flex justify-between text-[12px] mb-3">
+                <span className="text-[#6B7280]">Pelanggan</span>
+                <span className="font-semibold">{waSale.customer_name || 'Pelanggan Umum'}</span>
+              </div>
+
+              <div className="border-y border-dashed border-[#D5DCE6] py-2.5 mb-3 space-y-2">
+                {waSale.items.map((it) => (
+                  <div key={it.id} className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-medium text-[#111827]">
+                        {it.product_name}
+                        {it.variant_name && it.variant_name !== 'Standard' ? ` (${it.variant_name})` : ''}
+                      </div>
+                      <div className="text-[11px] text-[#6B7280] tabular">
+                        {it.qty} {it.unit} × {rp(it.sell_price)}
+                      </div>
+                    </div>
+                    <div className="font-semibold tabular whitespace-nowrap">
+                      {rp(it.subtotal_sell)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-[13.5px] font-bold">
+                  <span>Total Tagihan</span>
+                  <span className="tabular">{rp(waSale.total_amount)}</span>
+                </div>
+
+                {waSale.payments.length > 0 && (
+                  <div className="pt-1 space-y-1 text-[11.5px] text-[#4B5563]">
+                    {waSale.payments.map((p) => (
+                      <div key={p.id} className="flex justify-between">
+                        <span>
+                          Bayar {p.method.toUpperCase()} ({p.payment_date})
+                        </span>
+                        <span className="tabular font-medium">{rp(p.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2 border-t border-[#E8ECF2] mt-2">
+                  <span className="text-[12px] text-[#6B7280]">Status Pembayaran</span>
+                  {waSale.status === 'void' ? (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF2F2] text-[#DC2626]">
+                      RETUR / BATAL
+                    </span>
+                  ) : waSale.remaining > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#D97706] tabular">
+                      SISA PIUTANG {rp(waSale.remaining)}
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#ECFDF3] text-[#16A34A]">
+                      LUNAS
+                    </span>
+                  )}
+                </div>
+
+                {waSale.notes && (
+                  <div className="text-[11px] text-[#6B7280] pt-1">Catatan: {waSale.notes}</div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-2 print:hidden">
               <button
                 type="button"
                 onClick={() => {
