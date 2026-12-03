@@ -343,4 +343,17 @@ func TestPhase4ReportsAndMovingAvg(t *testing.T) {
 	if len(m.ByCategory) == 0 || m.ByCategory[0].QtySold != 2 {
 		t.Fatalf("unexpected ByCategory: %+v", m.ByCategory)
 	}
+
+	movs, err := st.ListStockMovements(ctx, v.ID)
+	if err != nil || len(movs) < 2 {
+		t.Fatalf("ListStockMovements: %v (len=%d)", err, len(movs))
+	}
+
+	exps, err := st.ListExpenses(ctx, "2026-12")
+	if err != nil || len(exps) == 0 {
+		t.Fatalf("ListExpenses: %v", err)
+	}
+	if err := st.DeleteExpense(ctx, exps[0].ID); err != nil {
+		t.Fatalf("DeleteExpense: %v", err)
+	}
 }

@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BarChart3, CreditCard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
+import { BarChart3, CreditCard, KeyRound, LayoutDashboard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
 import { api, type Category, type Expense, type Product, type Sale, type User } from './api'
 import { LoginView } from './components/LoginView'
+import { DashboardView } from './components/DashboardView'
 import { ItemsView } from './components/ItemsView'
 import { SalesView } from './components/SalesView'
 import { FinanceView } from './components/FinanceView'
 import { ReportsView } from './components/ReportsView'
 
-type Tab = 'sales' | 'items' | 'finance' | 'reports' | 'users'
+type Tab = 'dashboard' | 'sales' | 'items' | 'finance' | 'reports' | 'users'
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authChecking, setAuthChecking] = useState(true)
-  const [tab, setTab] = useState<Tab>('sales')
+  const [tab, setTab] = useState<Tab>('dashboard')
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [sales, setSales] = useState<Sale[]>([])
@@ -20,6 +21,9 @@ export default function App() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [staff, setStaff] = useState<User[]>([])
   const [newStaff, setNewStaff] = useState({ username: '', display_name: '', role: 'staff', password: '' })
+  const [pwOpen, setPwOpen] = useState(false)
+  const [oldPw, setOldPw] = useState('')
+  const [newPw, setNewPw] = useState('')
   const [toast, setToast] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string) => setToast(msg), [])
@@ -122,6 +126,18 @@ export default function App() {
             </div>
             <button
               type="button"
+              onClick={() => {
+                setOldPw('')
+                setNewPw('')
+                setPwOpen(true)
+              }}
+              title="Ganti Password"
+              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
+            >
+              <KeyRound size={15} />
+            </button>
+            <button
+              type="button"
               onClick={handleLogout}
               title="Keluar"
               className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
@@ -135,6 +151,18 @@ export default function App() {
       {/* Shell Body: Floating Slim Icon Rail + Content */}
       <div className="max-w-[1320px] mx-auto px-4 md:px-5 py-5 pb-24 flex gap-4 items-start">
         <aside className="hidden md:flex w-[54px] shrink-0 bg-white border border-[#E8ECF2] rounded-full py-2.5 flex-col items-center gap-2 shadow-[0_2px_12px_rgba(17,24,39,0.035)] sticky top-[82px]">
+          <button
+            type="button"
+            onClick={() => setTab('dashboard')}
+            title="Ringkasan Toko"
+            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+              tab === 'dashboard'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.28)]'
+                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            <LayoutDashboard size={16} />
+          </button>
           <button
             type="button"
             onClick={() => setTab('items')}
@@ -200,6 +228,16 @@ export default function App() {
         </aside>
 
         <main className="flex-1 min-w-0">
+          {tab === 'dashboard' && (
+            <DashboardView
+              products={products}
+              sales={sales}
+              receivables={receivables}
+              isOwner={isOwner}
+              onNavigate={(t) => setTab(t)}
+            />
+          )}
+
           {tab === 'sales' && (
             <SalesView
               products={products}
@@ -224,6 +262,7 @@ export default function App() {
             <FinanceView
               receivables={receivables}
               expenses={expenses}
+              isOwner={isOwner}
               onRefresh={() => void loadAll()}
               onToast={showToast}
             />
@@ -335,7 +374,14 @@ export default function App() {
       </div>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E8ECF2] grid grid-cols-4 z-40">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E8ECF2] grid grid-cols-5 z-40">
+        <button
+          type="button"
+          onClick={() => setTab('dashboard')}
+          className={`py-2.5 text-[11px] font-medium ${tab === 'dashboard' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'}`}
+        >
+          Ringkas
+        </button>
         <button
           type="button"
           onClick={() => setTab('items')}
@@ -365,6 +411,62 @@ export default function App() {
           Laporan
         </button>
       </nav>
+
+      {pwOpen && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              try {
+                await api.changePassword(oldPw, newPw)
+                setPwOpen(false)
+                showToast('Password berhasil diperbarui')
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : 'Gagal mengubah password')
+              }
+            }}
+            className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[360px] p-5 space-y-3"
+          >
+            <h2 className="text-[17px] font-bold m-0">Ganti Password</h2>
+            <div>
+              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Password Lama</label>
+              <input
+                type="password"
+                required
+                value={oldPw}
+                onChange={(e) => setOldPw(e.target.value)}
+                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Password Baru</label>
+              <input
+                type="password"
+                required
+                minLength={4}
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPwOpen(false)}
+                className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] text-[12.5px] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+              >
+                Simpan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {toast && (
         <div className="fixed right-4 bottom-20 z-50 bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px]">

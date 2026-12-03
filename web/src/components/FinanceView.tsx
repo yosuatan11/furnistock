@@ -4,6 +4,7 @@ import { api, rp, type Expense, type Sale } from '../api'
 interface FinanceViewProps {
   receivables: Sale[]
   expenses: Expense[]
+  isOwner: boolean
   onRefresh: () => void
   onToast: (msg: string) => void
 }
@@ -13,6 +14,7 @@ const todayStr = () => new Date().toISOString().slice(0, 10)
 export const FinanceView: React.FC<FinanceViewProps> = ({
   receivables,
   expenses,
+  isOwner,
   onRefresh,
   onToast,
 }) => {
@@ -250,7 +252,26 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         {ex.category} · {ex.payment_method.toUpperCase()} · {ex.expense_date}
                       </div>
                     </div>
-                    <strong className="text-[12.5px] tabular text-[#DC2626]">{rp(ex.amount)}</strong>
+                    <div className="flex items-center gap-2.5">
+                      <strong className="text-[12.5px] tabular text-[#DC2626]">{rp(ex.amount)}</strong>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.deleteExpense(ex.id)
+                              onToast('Pengeluaran dihapus')
+                              onRefresh()
+                            } catch (err) {
+                              onToast(err instanceof Error ? err.message : 'Gagal menghapus')
+                            }
+                          }}
+                          className="text-[11px] text-[#8892A2] hover:text-[#DC2626] bg-transparent border-0 cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))
               )}

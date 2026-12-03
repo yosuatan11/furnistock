@@ -521,6 +521,21 @@ func (s *SQLiteStore) CreateExpense(ctx context.Context, in CreateExpenseInput) 
 	}, nil
 }
 
+func (s *SQLiteStore) DeleteExpense(ctx context.Context, expenseID int64) error {
+	if expenseID <= 0 {
+		return ErrInvalidInput
+	}
+	res, err := s.db.ExecContext(ctx, `DELETE FROM expenses WHERE id = ?`, expenseID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func normalizeMethod(m string) string {
 	switch strings.ToLower(strings.TrimSpace(m)) {
 	case "transfer", "transfer bank":

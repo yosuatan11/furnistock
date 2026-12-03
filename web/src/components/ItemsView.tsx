@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { FileSpreadsheet, Plus, Search, Tags, Trash2 } from 'lucide-react'
-import { api, rp, type Category, type Product, type ProductVariant } from '../api'
+import { api, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
 
 interface ItemsViewProps {
   products: Product[]
@@ -49,6 +49,23 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   const [movUpdateCost, setMovUpdateCost] = useState(false)
   const [movRef, setMovRef] = useState('')
   const [movNotes, setMovNotes] = useState('')
+  const [historyTarget, setHistoryTarget] = useState<ProductVariant | null>(null)
+  const [historyRows, setHistoryRows] = useState<StockMovement[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+
+  const openHistory = async (v: ProductVariant) => {
+    setHistoryTarget(v)
+    setHistoryRows([])
+    setHistoryLoading(true)
+    try {
+      const list = await api.listStockMovements(v.id)
+      setHistoryRows(list)
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal memuat kartu stok')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -396,6 +413,13 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] hover:bg-[#F8FAFC] cursor-pointer"
                             >
                               Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void openHistory(v)}
+                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] text-[#2584E8] hover:bg-[#EFF6FF] cursor-pointer"
+                            >
+                              Riwayat
                             </button>
                           </span>
                         </td>
@@ -831,6 +855,81 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               >
                 Tutup
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Kartu Stok */}
+      {historyTarget && (
+        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[600px] p-5 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-[17px] font-bold m-0">Kartu Stok — {historyTarget.code}</h2>
+                <p className="text-[12px] text-[#8892A2] m-0">
+                  {historyTarget.product_name} ({historyTarget.variant_name}) · Stok saat ini: {historyTarget.current_stock}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryTarget(null)}
+                className="px-3 py-1 rounded-lg border border-[#D5DCE6] text-[12px] cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="overflow-y-auto flex-1 border border-[#E8ECF2] rounded-xl">
+              {historyLoading ? (
+                <div className="p-6 text-center text-[13px] text-[#8892A2]">Memuat riwayat...</div>
+              ) : historyRows.length === 0 ? (
+                <div className="p-6 text-center text-[13px] text-[#8892A2]">Belum ada mutasi stok.</div>
+              ) : (
+                <table className="w-full text-left border-collapse text-[12.5px]">
+                  <thead>
+                    <tr className="border-b border-[#E8ECF2] bg-[#F8FAFC] text-[11px] text-[#8892A2]">
+                      <th className="py-2 px-3">Waktu</th>
+                      <th className="py-2 px-2">Tipe</th>
+                      <th className="py-2 px-2 text-right">Qty</th>
+                      {isOwner && <th className="py-2 px-2 text-right">Harga Beli</th>}
+                      <th className="py-2 px-2">Ref / Ket</th>
+                      <th className="py-2 px-3">Oleh</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {historyRows.map((m) => (
+                      <tr key={m.id} className="border-b border-[#E8ECF2] last:border-none">
+                        <td className="py-2 px-3 tabular text-[#4B5563]">
+                          {m.created_at.slice(0, 16).replace('T', ' ')}
+                        </td>
+                        <td className="py-2 px-2">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                              m.type === 'in' || m.type === 'initial'
+                                ? 'bg-[#ECFDF3] text-[#16A34A]'
+                                : 'bg-[#FEF2F2] text-[#DC2626]'
+                            }`}
+                          >
+                            {m.type === 'initial' ? 'Awal' : m.type === 'in' ? 'Masuk' : 'Keluar'}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 text-right tabular font-semibold">
+                          {m.type === 'out' ? `-${m.qty}` : `+${m.qty}`}
+                        </td>
+                        {isOwner && (
+                          <td className="py-2 px-2 text-right tabular">
+                            {m.unit_cost > 0 ? rp(m.unit_cost) : '-'}
+                          </td>
+                        )}
+                        <td className="py-2 px-2 text-[#4B5563]">
+                          {[m.reference, m.notes].filter(Boolean).join(' · ') || '-'}
+                        </td>
+                        <td className="py-2 px-3 text-[#8892A2]">{m.created_by || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         </div>

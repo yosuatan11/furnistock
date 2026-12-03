@@ -277,6 +277,7 @@ type Store interface {
 	CreateVariant(ctx context.Context, in CreateVariantInput) (ProductVariant, error)
 	UpdateVariant(ctx context.Context, variantID int64, in UpdateVariantInput) (ProductVariant, error)
 	RecordStockMovement(ctx context.Context, in RecordStockInput) (StockMovement, ProductVariant, error)
+	ListStockMovements(ctx context.Context, variantID int64) ([]StockMovement, error)
 
 	// Sales, Split Payments, Receivables & Expenses (Phase 3)
 	ListSales(ctx context.Context, dateFilter string, onlyReceivable bool) ([]Sale, error)
@@ -285,6 +286,7 @@ type Store interface {
 	VoidSale(ctx context.Context, saleID int64, reason string) (Sale, error)
 	ListExpenses(ctx context.Context, monthFilter string) ([]Expense, error)
 	CreateExpense(ctx context.Context, in CreateExpenseInput) (Expense, error)
+	DeleteExpense(ctx context.Context, expenseID int64) error
 
 	// Reports & Backup (Phase 4)
 	GetDailyReport(ctx context.Context, date string) (DailyReport, error)

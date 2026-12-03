@@ -223,11 +223,30 @@ export const api = {
     request<Expense[]>(`/api/expenses${month ? `?month=${encodeURIComponent(month)}` : ''}`),
   createExpense: (payload: CreateExpensePayload) =>
     request<Expense>('/api/expenses', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteExpense: (id: number) =>
+    request<{ status: string }>(`/api/expenses/${id}`, { method: 'DELETE' }),
+
+  listStockMovements: (variantId: number) =>
+    request<StockMovement[]>(`/api/variants/${variantId}/movements`),
 
   getDailyReport: (date: string) =>
     request<DailyReport>(`/api/reports/daily?date=${encodeURIComponent(date)}`),
   getMonthlyReport: (month: string) =>
     request<MonthlyReport>(`/api/reports/monthly?month=${encodeURIComponent(month)}`),
+}
+
+export interface StockMovement {
+  id: number
+  variant_id: number
+  variant_code: string
+  item_name: string
+  type: 'initial' | 'in' | 'out'
+  qty: number
+  unit_cost: number
+  reference: string
+  notes: string
+  created_by: string
+  created_at: string
 }
 
 export interface CategorySales {

@@ -56,3 +56,12 @@
   - `GET /api/backup` (download `furnistock.db`, khusus `owner`)
 - [x] Implementasi Layar **Laporan & Excel** (`ReportsView.tsx`), preview Moving Average Cost di `ItemsView.tsx`, serta Manajemen Staf (`+ Tambah Staf` & `Hapus`) di `App.tsx`.
 - [x] Build single binary (`npm run build` + `go build`), aktifkan `furnistock.service` (`systemd`), verifikasi live di `https://furnistock.yosua.web.id`, dan push ke GitHub.
+
+---
+
+## Tahap 5 — Dashboard Ringkasan Bento, Kartu Stok, Ganti Password & Hapus Pengeluaran *(Selesai)*
+- [x] **Kartu Stok Varian**: `ListStockMovements(ctx, variantID)` + `GET /api/variants/{id}/movements` + modal riwayat mutasi stok di `ItemsView.tsx`.
+- [x] **Hapus Pengeluaran**: `DeleteExpense(ctx, id)` + `DELETE /api/expenses/{id}` (khusus `owner`) + tombol hapus di `FinanceView.tsx`.
+- [x] **Dashboard Ringkasan Bento** (`DashboardView.tsx`): KPI hari/bulan ini, stok menipis (`<= 2`), piutang aktif, dan rekap kategori bulan berjalan.
+- [x] **Ganti Password di UI** (`App.tsx`): modal ubah password untuk Owner & Staff via `PUT /api/auth/password`.
+- [x] Verifikasi `go test -v ./...`, build single binary, restart `furnistock.service`, uji live, dan push ke GitHub.

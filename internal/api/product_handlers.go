@@ -139,3 +139,25 @@ func (h *Handler) recordStockMovement(w http.ResponseWriter, r *http.Request) {
 		"variant":  v,
 	})
 }
+
+func (h *Handler) listStockMovements(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID varian tidak valid"})
+		return
+	}
+	list, err := h.store.ListStockMovements(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if currentUser(r).Role != "owner" {
+		for i := range list {
+			list[i].UnitCost = 0
+		}
+	}
+	if list == nil {
+		list = []store.StockMovement{}
+	}
+	writeJSON(w, http.StatusOK, list)
+}

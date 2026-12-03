@@ -55,6 +55,7 @@ func NewRouter(s store.Store) http.Handler {
 			r.Post("/products", h.createProduct)
 			r.Post("/variants", h.createVariant)
 			r.Put("/variants/{id}", h.updateVariant)
+			r.Get("/variants/{id}/movements", h.listStockMovements)
 			r.Post("/stock-movements", h.recordStockMovement)
 
 			// Phase 3: Sales, Split Payments, Receivables & Expenses
@@ -64,6 +65,7 @@ func NewRouter(s store.Store) http.Handler {
 			r.Post("/sales/{id}/void", h.voidSale)
 			r.Get("/expenses", h.listExpenses)
 			r.Post("/expenses", h.createExpense)
+			r.Delete("/expenses/{id}", h.deleteExpense)
 
 			// Phase 4: Reports, Excel Export & Backup
 			r.Get("/reports/daily", h.getDailyReport)

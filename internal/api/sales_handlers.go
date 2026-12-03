@@ -127,3 +127,20 @@ func (h *Handler) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, ex)
 }
+
+func (h *Handler) deleteExpense(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID pengeluaran tidak valid"})
+		return
+	}
+	if err := h.store.DeleteExpense(r.Context(), id); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}

@@ -454,3 +454,36 @@ func (s *SQLiteStore) RecordStockMovement(ctx context.Context, in RecordStockInp
 	}
 	return mov, updated, nil
 }
+
+func (s *SQLiteStore) ListStockMovements(ctx context.Context, variantID int64) ([]StockMovement, error) {
+	if variantID <= 0 {
+		return nil, ErrInvalidInput
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT m.id, m.variant_id, v.code, p.name || ' — ' || v.variant_name,
+		       m.type, m.qty, m.unit_cost, m.reference, m.notes, m.created_by, m.created_at
+		FROM stock_movements m
+		JOIN product_variants v ON v.id = m.variant_id
+		JOIN products p ON p.id = v.product_id
+		WHERE m.variant_id = ?
+		ORDER BY m.id DESC
+		LIMIT 100`, variantID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []StockMovement
+	for rows.Next() {
+		var m StockMovement
+		if err := rows.Scan(
+			&m.ID, &m.VariantID, &m.VariantCode, &m.ItemName,
+			&m.Type, &m.Qty, &m.UnitCost, &m.Reference, &m.Notes, &m.CreatedBy, &m.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		list = append(list, m)
+	}
+	return list, rows.Err()
+}
