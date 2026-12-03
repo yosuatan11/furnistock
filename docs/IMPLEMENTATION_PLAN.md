@@ -88,3 +88,15 @@
   - Tombol switch bahasa (`ID | EN`) di top bar & halaman Login.
   - Terjemahan UI di `LoginView`, `App`, `DashboardView`, `ItemsView`, `SalesView`, `FinanceView`, dan `ReportsView`.
 - [x] Verifikasi: build single binary, Playwright E2E (`TC-01`–`TC-10`), restart `furnistock.service`, dan push ke GitHub.
+
+---
+
+## Tahap 8 — Mobile List Card View untuk Semua Tabel *(Selesai)*
+- [x] **Pola Responsif**: Di layar HP (`md:hidden`), tabel berubah menjadi **Soft Bento List Card** tanpa scroll horizontal; di layar tablet/desktop (`hidden md:block`), tetap tampil sebagai tabel penuh.
+- [x] **Daftar Tabel yang Diubah ke Card di Mobile**:
+  1. [ItemsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ItemsView.tsx): Kartu produk + varian (`Kode`, stok badge, modal/jual, tombol `+ Masuk`, `Edit`, `Riwayat`, `+ Jenis`) & Kartu Stok modal.
+  2. [SalesView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/SalesView.tsx): Kartu daftar transaksi penjualan (`Invoice`, tanggal, pelanggan, item, total, status badge, tombol `Nota WA` & `Retur`).
+  3. [FinanceView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/FinanceView.tsx): Kartu daftar piutang pelanggan (`Nota`, pelanggan, total, sisa piutang, tombol `Pelunasan`).
+  4. [ReportsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ReportsView.tsx): Kartu penjualan & laba kotor per kategori.
+  5. [App.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/App.tsx): Kartu daftar staf pada Manajemen Staf.
+- [x] Verifikasi: build, Playwright E2E (desktop & mobile `390×844`), deploy & push ke GitHub.

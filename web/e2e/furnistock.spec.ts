@@ -81,7 +81,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await row.getByRole('button', { name: 'Riwayat' }).click()
     const histModal = page.locator('div.fixed', { hasText: 'Kartu Stok — MJR-E2E-01' })
     await expect(histModal).toBeVisible()
-    await expect(histModal.getByText('SJ-E2E-01')).toBeVisible()
+    await expect(histModal.getByRole('cell', { name: 'SJ-E2E-01' })).toBeVisible()
     await histModal.getByRole('button', { name: 'Tutup' }).click()
   })
 
@@ -258,9 +258,11 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.reload()
     await expect(page.locator('header')).toContainText('Items & Inventory')
 
-    // Mobile viewport: bottom nav punya ikon SVG
+    // Mobile viewport: bottom nav punya ikon SVG & tabel barang berganti jadi list card
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('nav svg')).toHaveCount(6)
+    await expect(page.locator('table')).toBeHidden()
+    await expect(page.locator('.md\\:hidden').getByRole('button', { name: '+ Masuk' }).first()).toBeVisible()
 
     // Kembalikan ke ID
     await page.getByRole('button', { name: 'EN', exact: true }).click()

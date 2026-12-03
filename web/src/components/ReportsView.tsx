@@ -285,30 +285,56 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                 Belum ada transaksi penjualan pada bulan ini.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[13px]">
-                  <thead>
-                    <tr className="border-b border-[#E8ECF2] text-[11.5px] text-[#8892A2]">
-                      <th className="py-2 pr-3">Kategori</th>
-                      <th className="py-2 px-3 text-right">Unit Terjual</th>
-                      <th className="py-2 px-3 text-right">Total Penjualan</th>
-                      <th className="py-2 pl-3 text-right">Laba Kotor</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {monthly.by_category.map((c) => (
-                      <tr key={c.category} className="border-b border-[#E8ECF2] last:border-none">
-                        <td className="py-2.5 pr-3 font-medium text-[#111827]">{c.category}</td>
-                        <td className="py-2.5 px-3 text-right tabular">{c.qty_sold}</td>
-                        <td className="py-2.5 px-3 text-right tabular font-medium">{rp(c.total_sales)}</td>
-                        <td className="py-2.5 pl-3 text-right tabular font-semibold text-[#16A34A]">
-                          {rp(c.gross_profit)}
-                        </td>
+              <>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-[13px]">
+                    <thead>
+                      <tr className="border-b border-[#E8ECF2] text-[11.5px] text-[#8892A2]">
+                        <th className="py-2 pr-3">Kategori</th>
+                        <th className="py-2 px-3 text-right">Unit Terjual</th>
+                        <th className="py-2 px-3 text-right">Total Penjualan</th>
+                        <th className="py-2 pl-3 text-right">Laba Kotor</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {monthly.by_category.map((c) => (
+                        <tr key={c.category} className="border-b border-[#E8ECF2] last:border-none">
+                          <td className="py-2.5 pr-3 font-medium text-[#111827]">{c.category}</td>
+                          <td className="py-2.5 px-3 text-right tabular">{c.qty_sold}</td>
+                          <td className="py-2.5 px-3 text-right tabular font-medium">{rp(c.total_sales)}</td>
+                          <td className="py-2.5 pl-3 text-right tabular font-semibold text-[#16A34A]">
+                            {rp(c.gross_profit)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="md:hidden space-y-2">
+                  {monthly.by_category.map((c) => (
+                    <div
+                      key={c.category}
+                      className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="text-[13px] font-bold text-[#111827]">{c.category}</div>
+                        <div className="text-[11.5px] text-[#8892A2] tabular">
+                          {c.qty_sold} unit terjual
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[13px] font-bold tabular text-[#111827]">
+                          {rp(c.total_sales)}
+                        </div>
+                        <div className="text-[11.5px] font-semibold tabular text-[#16A34A]">
+                          +{rp(c.gross_profit)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         </section>

@@ -387,7 +387,7 @@ export default function App() {
                   </button>
                 </form>
 
-                <table className="w-full text-left border-collapse text-[13px]">
+                <table className="hidden md:table w-full text-left border-collapse text-[13px]">
                   <thead>
                     <tr className="border-b border-[#E8ECF2] text-[11.5px] text-[#8892A2]">
                       <th className="py-2">Nama</th>
@@ -425,6 +425,39 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
+
+                <div className="md:hidden space-y-2">
+                  {staff.map((s) => (
+                    <div
+                      key={s.id}
+                      className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="text-[13px] font-bold text-[#111827]">{s.display_name}</div>
+                        <div className="text-[11.5px] text-[#8892A2]">
+                          @{s.username} · <span className="uppercase font-semibold">{s.role}</span>
+                        </div>
+                      </div>
+                      {s.id !== user.id && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.deleteUser(s.id)
+                              setStaff((prev) => prev.filter((x) => x.id !== s.id))
+                              showToast('Staf dihapus')
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'Gagal menghapus staf')
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-[#E8ECF2] bg-white text-[12px] text-[#DC2626] cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

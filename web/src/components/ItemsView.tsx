@@ -321,7 +321,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
@@ -450,6 +450,113 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               })}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile List Card View */}
+        <div className="md:hidden divide-y divide-[#E8ECF2]">
+          {filtered.length === 0 ? (
+            <div className="p-6 text-center text-[13px] text-[#8892A2]">
+              Tidak ada barang yang cocok.
+            </div>
+          ) : (
+            filtered.map((p) => {
+              const isMulti = p.variants.length > 1
+              return (
+                <div key={p.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[14px] font-bold text-[#111827]">{p.name}</div>
+                      <div className="text-[11.5px] text-[#8892A2]">
+                        {p.category}
+                        {p.brand ? ` · ${p.brand}` : ''} · {p.unit}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openAddVariant(p)}
+                      className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#111827] cursor-pointer shrink-0"
+                    >
+                      + Jenis
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {p.variants.map((v) => (
+                      <div
+                        key={v.id}
+                        className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-white border border-[#E8ECF2] text-[10.5px] font-semibold text-[#4B5563] mr-1.5">
+                              {v.code}
+                            </span>
+                            {isMulti && (
+                              <span className="text-[12.5px] font-semibold text-[#111827]">
+                                {v.variant_name}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular shrink-0 ${
+                              v.current_stock <= 0
+                                ? 'bg-[#FEF2F2] text-[#DC2626]'
+                                : v.current_stock <= 2
+                                  ? 'bg-[#FFFBEB] text-[#D97706]'
+                                  : 'bg-[#ECFDF3] text-[#16A34A]'
+                            }`}
+                          >
+                            Stok {v.current_stock}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-[12px]">
+                          {isOwner && (
+                            <div>
+                              <span className="text-[#8892A2] block text-[10.5px]">Modal (Avg)</span>
+                              <span className="font-semibold tabular text-[#111827]">
+                                {rp(v.cost_price)}
+                              </span>
+                            </div>
+                          )}
+                          <div>
+                            <span className="text-[#8892A2] block text-[10.5px]">Jual Acuan</span>
+                            <span className="font-semibold tabular text-[#2584E8]">
+                              {rp(v.default_sell_price)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => openStock(v, 'in')}
+                            className="flex-1 py-1.5 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#16A34A] cursor-pointer"
+                          >
+                            + Masuk
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(v)}
+                            className="flex-1 py-1.5 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#111827] cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void openHistory(v)}
+                            className="flex-1 py-1.5 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#2584E8] cursor-pointer"
+                          >
+                            Riwayat
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })
+          )}
         </div>
       </div>
 
@@ -905,24 +1012,56 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               ) : historyRows.length === 0 ? (
                 <div className="p-6 text-center text-[13px] text-[#8892A2]">Belum ada mutasi stok.</div>
               ) : (
-                <table className="w-full text-left border-collapse text-[12.5px]">
-                  <thead>
-                    <tr className="border-b border-[#E8ECF2] bg-[#F8FAFC] text-[11px] text-[#8892A2]">
-                      <th className="py-2 px-3">Waktu</th>
-                      <th className="py-2 px-2">Tipe</th>
-                      <th className="py-2 px-2 text-right">Qty</th>
-                      {isOwner && <th className="py-2 px-2 text-right">Harga Beli</th>}
-                      <th className="py-2 px-2">Ref / Ket</th>
-                      <th className="py-2 px-3">Oleh</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <>
+                  <table className="hidden md:table w-full text-left border-collapse text-[12.5px]">
+                    <thead>
+                      <tr className="border-b border-[#E8ECF2] bg-[#F8FAFC] text-[11px] text-[#8892A2]">
+                        <th className="py-2 px-3">Waktu</th>
+                        <th className="py-2 px-2">Tipe</th>
+                        <th className="py-2 px-2 text-right">Qty</th>
+                        {isOwner && <th className="py-2 px-2 text-right">Harga Beli</th>}
+                        <th className="py-2 px-2">Ref / Ket</th>
+                        <th className="py-2 px-3">Oleh</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historyRows.map((m) => (
+                        <tr key={m.id} className="border-b border-[#E8ECF2] last:border-none">
+                          <td className="py-2 px-3 tabular text-[#4B5563]">
+                            {m.created_at.slice(0, 16).replace('T', ' ')}
+                          </td>
+                          <td className="py-2 px-2">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                                m.type === 'in' || m.type === 'initial'
+                                  ? 'bg-[#ECFDF3] text-[#16A34A]'
+                                  : 'bg-[#FEF2F2] text-[#DC2626]'
+                              }`}
+                            >
+                              {m.type === 'initial' ? 'Awal' : m.type === 'in' ? 'Masuk' : 'Keluar'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 text-right tabular font-semibold">
+                            {m.type === 'out' ? `-${m.qty}` : `+${m.qty}`}
+                          </td>
+                          {isOwner && (
+                            <td className="py-2 px-2 text-right tabular">
+                              {m.unit_cost > 0 ? rp(m.unit_cost) : '-'}
+                            </td>
+                          )}
+                          <td className="py-2 px-2 text-[#4B5563]">
+                            {[m.reference, m.notes].filter(Boolean).join(' · ') || '-'}
+                          </td>
+                          <td className="py-2 px-3 text-[#8892A2]">{m.created_by || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="md:hidden divide-y divide-[#E8ECF2]">
                     {historyRows.map((m) => (
-                      <tr key={m.id} className="border-b border-[#E8ECF2] last:border-none">
-                        <td className="py-2 px-3 tabular text-[#4B5563]">
-                          {m.created_at.slice(0, 16).replace('T', ' ')}
-                        </td>
-                        <td className="py-2 px-2">
+                      <div key={m.id} className="p-3 space-y-1 text-[12.5px]">
+                        <div className="flex items-center justify-between">
                           <span
                             className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
                               m.type === 'in' || m.type === 'initial'
@@ -932,23 +1071,21 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                           >
                             {m.type === 'initial' ? 'Awal' : m.type === 'in' ? 'Masuk' : 'Keluar'}
                           </span>
-                        </td>
-                        <td className="py-2 px-2 text-right tabular font-semibold">
-                          {m.type === 'out' ? `-${m.qty}` : `+${m.qty}`}
-                        </td>
-                        {isOwner && (
-                          <td className="py-2 px-2 text-right tabular">
-                            {m.unit_cost > 0 ? rp(m.unit_cost) : '-'}
-                          </td>
-                        )}
-                        <td className="py-2 px-2 text-[#4B5563]">
+                          <span className="font-bold tabular">
+                            {m.type === 'out' ? `-${m.qty}` : `+${m.qty}`}
+                            {isOwner && m.unit_cost > 0 ? ` · ${rp(m.unit_cost)}` : ''}
+                          </span>
+                        </div>
+                        <div className="text-[11.5px] text-[#4B5563]">
                           {[m.reference, m.notes].filter(Boolean).join(' · ') || '-'}
-                        </td>
-                        <td className="py-2 px-3 text-[#8892A2]">{m.created_by || '-'}</td>
-                      </tr>
+                        </div>
+                        <div className="text-[11px] text-[#8892A2] tabular">
+                          {m.created_at.slice(0, 16).replace('T', ' ')} · {m.created_by || '-'}
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                </>
               )}
             </div>
           </div>

@@ -614,7 +614,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
           <span className="text-[12px] text-[#8892A2]">{sales.length} nota</span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
               <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
@@ -694,6 +694,83 @@ export const SalesView: React.FC<SalesViewProps> = ({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile List Card View */}
+        <div className="md:hidden space-y-2.5">
+          {sales.length === 0 ? (
+            <div className="py-6 text-center text-[13px] text-[#8892A2]">
+              Belum ada transaksi penjualan.
+            </div>
+          ) : (
+            sales.map((s) => (
+              <div
+                key={s.id}
+                className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[13px] font-bold text-[#111827]">
+                      {s.customer_name || 'Pelanggan Umum'}
+                    </div>
+                    <div className="text-[11px] text-[#8892A2] tabular">
+                      {s.invoice_no} · {s.sale_date}
+                    </div>
+                  </div>
+                  {s.status === 'paid' && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF3] text-[#16A34A]">
+                      Lunas
+                    </span>
+                  )}
+                  {(s.status === 'partial' || s.status === 'credit') && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFFBEB] text-[#D97706] tabular">
+                      Piutang {rp(s.remaining)}
+                    </span>
+                  )}
+                  {s.status === 'void' && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                      Retur / Batal
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-[12px] text-[#4B5563]">
+                  {s.items.map((i) => `${i.product_name} (${i.qty})`).join(', ')}
+                </div>
+
+                <div className="flex items-center justify-between pt-1 border-t border-[#E8ECF2]">
+                  <div>
+                    <span className="text-[13px] font-bold tabular text-[#111827]">
+                      {rp(s.total_amount)}
+                    </span>
+                    {isOwner && !hideCost && (
+                      <span className="ml-2 text-[11.5px] font-semibold tabular text-[#16A34A]">
+                        +{rp(s.gross_profit)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setWaSale(s)}
+                      className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-medium cursor-pointer"
+                    >
+                      Nota WA
+                    </button>
+                    {s.status !== 'void' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleVoid(s)}
+                        className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-medium text-[#DC2626] cursor-pointer"
+                      >
+                        Retur
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

@@ -128,7 +128,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         {/* Piutang Pelanggan */}
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <h2 className="text-[14.5px] font-bold mb-3">Daftar Piutang / Kredit Pelanggan</h2>
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
@@ -172,6 +172,44 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile List Card View */}
+          <div className="md:hidden space-y-2.5">
+            {receivables.length === 0 ? (
+              <div className="py-6 text-center text-[13px] text-[#8892A2]">
+                Tidak ada piutang yang belum lunas.
+              </div>
+            ) : (
+              receivables.map((r) => (
+                <div
+                  key={r.id}
+                  className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[13px] font-bold text-[#111827]">{r.customer_name}</div>
+                      <div className="text-[11px] text-[#8892A2] tabular">
+                        {r.invoice_no} · {r.sale_date}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openSettle(r)}
+                      className="px-3 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[12px] font-semibold text-[#2584E8] cursor-pointer"
+                    >
+                      Pelunasan
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-[12px] pt-1 border-t border-[#E8ECF2]">
+                    <span className="text-[#8892A2] tabular">Total: {rp(r.total_amount)}</span>
+                    <span className="font-bold tabular text-[#DC2626]">
+                      Sisa: {rp(r.remaining)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
