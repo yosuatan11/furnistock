@@ -115,7 +115,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* KPI Bento Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+        <button
+          type="button"
+          onClick={() => onNavigate('reports')}
+          className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+        >
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
             <span>{t.dash_today_sales}</span>
             <Wallet size={14} className="text-[#2584E8]" />
@@ -130,10 +134,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[11.5px] text-[#8892A2] mt-0.5">
             {isOwner && daily ? `${daily.total_units_sold} unit` : `${today}`}
           </div>
-        </div>
+        </button>
 
         {isOwner ? (
-          <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+          >
             <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
               <span>{t.dash_month_sales}</span>
               <TrendingUp size={14} className="text-[#16A34A]" />
@@ -153,9 +161,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="inline-block h-3.5 w-20 rounded bg-[#E8ECF2] animate-pulse align-middle" />
               )}
             </div>
-          </div>
+          </button>
         ) : (
-          <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+          <button
+            type="button"
+            onClick={() => onNavigate('items')}
+            className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+          >
             <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
               <span>{t.dash_total_items}</span>
               <Package size={14} className="text-[#2584E8]" />
@@ -164,10 +176,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {products.length}
             </div>
             <div className="text-[11.5px] text-[#8892A2] mt-0.5">{totalVariants} variants</div>
-          </div>
+          </button>
         )}
 
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+        <button
+          type="button"
+          onClick={() => onNavigate('finance')}
+          className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+        >
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
             <span>{t.dash_receivables}</span>
             <CreditCard size={14} className="text-[#D97706]" />
@@ -178,9 +194,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[11.5px] text-[#8892A2] mt-0.5">
             {receivables.length} {t.dash_active_invoices}
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+        <button
+          type="button"
+          onClick={() => onNavigate('items')}
+          className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+        >
           <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
             <span>{t.dash_low_stock}</span>
             <AlertTriangle size={14} className="text-[#DC2626]" />
@@ -189,7 +209,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {lowStockVariants.length}
           </div>
           <div className="text-[11.5px] text-[#8892A2] mt-0.5">{t.dash_restock_soon}</div>
-        </div>
+        </button>
       </div>
 
       {/* Bento 2-col: Low Stock & Active Receivables */}

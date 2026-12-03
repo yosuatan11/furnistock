@@ -263,7 +263,7 @@ export interface StockMovement {
   variant_id: number
   variant_code: string
   item_name: string
-  type: 'initial' | 'in' | 'out'
+  type: 'initial' | 'in' | 'out' | 'return'
   qty: number
   unit_cost: number
   reference: string

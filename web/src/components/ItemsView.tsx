@@ -9,6 +9,9 @@ interface ItemsViewProps {
   categories: Category[]
   isOwner: boolean
   lang: Lang
+  onProductCreated?: (p: Product) => void
+  onVariantSaved?: (v: ProductVariant) => void
+  onVariantDeleted?: (variantId: number) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
 }
@@ -20,6 +23,9 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   categories,
   isOwner,
   lang,
+  onProductCreated,
+  onVariantSaved,
+  onVariantDeleted,
   onRefresh,
   onToast,
 }) => {
@@ -149,7 +155,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     setFormErr('')
     try {
       if (addParent) {
-        await api.createVariant({
+        const createdV = await api.createVariant({
           product_id: addParent.id,
           code: formCode,
           variant_name: formVName,
@@ -157,9 +163,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           default_sell_price: formSell,
           initial_stock: formInit,
         })
+        onVariantSaved?.(createdV)
         onToast(`Jenis ${formCode.toUpperCase()} ditambahkan`)
       } else {
-        await api.createProduct({
+        const createdP = await api.createProduct({
           name: formName,
           category: formCat,
           brand: formBrand,
@@ -170,10 +177,11 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           default_sell_price: formSell,
           initial_stock: formInit,
         })
+        onProductCreated?.(createdP)
         onToast(`Barang ${formName} ditambahkan`)
       }
-      await onRefresh()
       setAddOpen(false)
+      void onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal menyimpan')
     } finally {
@@ -189,7 +197,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     setSaving(true)
     setFormErr('')
     try {
-      await api.updateVariant(editTarget.id, {
+      const updated = await api.updateVariant(editTarget.id, {
         product_name: formName,
         category: formCat,
         brand: formBrand,
@@ -198,9 +206,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         cost_price: formCost,
         default_sell_price: formSell,
       })
-      await onRefresh()
+      onVariantSaved?.(updated)
       onToast(`Data ${editTarget.code} diperbarui`)
       setEditTarget(null)
+      void onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal memperbarui')
     } finally {
@@ -216,7 +225,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     setSaving(true)
     setFormErr('')
     try {
-      await api.recordStock({
+      const res = await api.recordStock({
         variant_id: stockTarget.v.id,
         type: stockTarget.type,
         qty: movQty,
@@ -225,13 +234,14 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         reference: movRef,
         notes: movNotes,
       })
-      await onRefresh()
+      onVariantSaved?.(res.variant)
       onToast(
         stockTarget.type === 'in'
           ? `Stok masuk +${movQty} (${stockTarget.v.code})`
           : `Stok keluar -${movQty} (${stockTarget.v.code})`
       )
       setStockTarget(null)
+      void onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal mencatat stok')
     } finally {
@@ -416,7 +426,20 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         <td className="py-2.5 px-2.5 text-right tabular">{v.initial_stock}</td>
                         <td className="py-2.5 px-2.5 text-right tabular text-[#16A34A]">{v.stock_in}</td>
                         <td className="py-2.5 px-2.5 text-right tabular text-[#DC2626]">{v.stock_out}</td>
-                        <td className="py-2.5 px-2.5 text-right tabular font-bold">{v.current_stock}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular whitespace-nowrap">
+                          <span className="font-bold mr-1.5">{v.current_stock}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                              v.current_stock <= 0
+                                ? 'bg-[#FEF2F2] text-[#DC2626]'
+                                : v.current_stock <= 2
+                                  ? 'bg-[#FFFBEB] text-[#D97706]'
+                                  : 'bg-[#ECFDF3] text-[#16A34A]'
+                            }`}
+                          >
+                            {v.current_stock <= 0 ? 'Habis' : v.current_stock <= 2 ? 'Menipis' : 'Aman'}
+                          </span>
+                        </td>
                         <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                           <span className="inline-flex gap-1">
                             {!isMulti && (
@@ -1103,10 +1126,18 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
                                 m.type === 'in' || m.type === 'initial'
                                   ? 'bg-[#ECFDF3] text-[#16A34A]'
-                                  : 'bg-[#FEF2F2] text-[#DC2626]'
+                                  : m.type === 'return'
+                                    ? 'bg-[#EFF6FF] text-[#2584E8]'
+                                    : 'bg-[#FEF2F2] text-[#DC2626]'
                               }`}
                             >
-                              {m.type === 'initial' ? 'Awal' : m.type === 'in' ? 'Masuk' : 'Keluar'}
+                              {m.type === 'initial'
+                                ? 'Awal'
+                                : m.type === 'in'
+                                  ? 'Masuk'
+                                  : m.type === 'return'
+                                    ? 'Retur'
+                                    : 'Keluar'}
                             </span>
                           </td>
                           <td className="py-2 px-2 text-right tabular font-semibold">
@@ -1175,9 +1206,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           setSaving(true)
           try {
             await api.deleteVariant(delVariantTarget.id)
+            onVariantDeleted?.(delVariantTarget.id)
             onToast(`Barang ${delVariantTarget.code} dihapus`)
             setDelVariantTarget(null)
-            await onRefresh()
+            void onRefresh()
           } catch (err) {
             onToast(err instanceof Error ? err.message : 'Gagal menghapus barang')
             setDelVariantTarget(null)

@@ -22,7 +22,9 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByTitle('Data Barang & Stok').click()
     await expect(page.getByRole('heading', { name: 'Data Barang & Stok' })).toBeVisible()
 
-    // Refresh halaman harus tetap di Data Barang & Stok (#items)
+    // Refresh halaman harus tetap di Data Barang & Stok (/items tanpa #)
+    expect(page.url()).toContain('/items')
+    expect(page.url()).not.toContain('#')
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Data Barang & Stok' })).toBeVisible()
 
@@ -288,7 +290,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByRole('button', { name: 'Tutup' }).click()
     await expect(page.locator('tr', { hasText: 'Pelanggan Kredit E2E' }).first()).toBeVisible()
 
-    // Audit mobile overflow di semua menu pada viewport 390x844
+    // Audit mobile overflow di semua menu pada viewport 390x844 + cek form Tambah Barang 1 kolom
     await page.setViewportSize({ width: 390, height: 844 })
     for (const navLabel of ['Ringkas', 'Barang', 'Jual', 'Piutang', 'Laporan', 'Staf']) {
       await page.locator('nav').getByRole('button', { name: navLabel }).click()
@@ -297,5 +299,16 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
       )
       expect(overflow, `Mobile horizontal overflow detected on tab ${navLabel}`).toBe(false)
     }
+
+    // Verifikasi form Tambah Barang 1 kolom di HP (390x844)
+    await page.locator('nav').getByRole('button', { name: 'Barang' }).click()
+    await page.getByRole('button', { name: 'Tambah Barang' }).click()
+    const addModal = page.locator('div.fixed', { hasText: 'Tambah Barang Baru' })
+    const numBoxes = await addModal.locator('input[type="number"]').evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().y)
+    )
+    expect(numBoxes[1]).toBeGreaterThan(numBoxes[0])
+    expect(numBoxes[2]).toBeGreaterThan(numBoxes[1])
+    await addModal.getByRole('button', { name: 'Batal' }).click()
   })
 })

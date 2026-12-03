@@ -424,7 +424,7 @@ func (s *SQLiteStore) VoidSale(ctx context.Context, saleID int64, reason string)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at)
-			VALUES (?, 'in', ?, ?, ?, ?, '', ?)`,
+			VALUES (?, 'return', ?, ?, ?, ?, '', ?)`,
 			vi.vid, vi.qty, vi.cost, "RETUR-"+invoiceNo, strings.TrimSpace(reason), nowStr,
 		); err != nil {
 			return Sale{}, err

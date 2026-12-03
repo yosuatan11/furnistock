@@ -10,6 +10,9 @@ interface FinanceViewProps {
   expenseCategories: ExpenseCategory[]
   isOwner: boolean
   lang: Lang
+  onSaleSaved?: (s: Sale) => void
+  onExpenseCreated?: (ex: Expense) => void
+  onExpenseDeleted?: (id: number) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
 }
@@ -22,6 +25,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   expenseCategories,
   isOwner,
   lang,
+  onSaleSaved,
+  onExpenseCreated,
+  onExpenseDeleted,
   onRefresh,
   onToast,
 }) => {
@@ -69,15 +75,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setSaving(true)
     setErr('')
     try {
-      await api.addSalePayment(settleTarget.id, {
+      const settled = await api.addSalePayment(settleTarget.id, {
         payment_date: settleDate,
         method: settleMethod,
         amount: settleAmt,
         notes: 'Pelunasan piutang',
       })
-      await onRefresh()
+      onSaleSaved?.(settled)
       onToast(`Pelunasan ${settleTarget.invoice_no} dicatat`)
       setSettleTarget(null)
+      void onRefresh()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Gagal menyimpan pelunasan')
     } finally {
@@ -93,17 +100,18 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setSaving(true)
     setErr('')
     try {
-      await api.createExpense({
+      const created = await api.createExpense({
         expense_date: expDate,
         category: expCat,
         description: expDesc.trim(),
         amount: expAmt,
         payment_method: expMethod,
       })
+      onExpenseCreated?.(created)
       setExpDesc('')
       setExpAmt(0)
       onToast('Pengeluaran toko dicatat')
-      await onRefresh()
+      void onRefresh()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Gagal mencatat pengeluaran')
     } finally {
@@ -554,9 +562,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           setSaving(true)
           try {
             await api.deleteExpense(delExpTarget.id)
+            onExpenseDeleted?.(delExpTarget.id)
             onToast('Pengeluaran dihapus')
             setDelExpTarget(null)
-            await onRefresh()
+            void onRefresh()
           } catch (err) {
             onToast(err instanceof Error ? err.message : 'Gagal menghapus')
             setDelExpTarget(null)

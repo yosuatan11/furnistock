@@ -130,3 +130,14 @@
 - [x] **Form Tambah/Edit Barang 1 Kolom di HP + Placeholder Contoh**: Grid modal diubah ke `grid-cols-1 sm:grid-cols-...`, dan placeholder diganti contoh yang jelas (`Contoh: Kursi Kayu Jati`, `Contoh: KRS-JAT-01`).
 - [x] **Skeleton Loader di Dashboard**: Placeholder `...` diganti animasi skeleton `animate-pulse` saat memuat data awal.
 - [x] **Bersihkan Data TEST QA** (`TEST-001`, `TEST-RET-01`, `INV-1203-1086`, `INV-1203-7705`, `INV-1203-6940`) dari database produksi `furnistock.db`.
+
+---
+
+## Tahap 11 — Clean URL, Optimistic Refresh (<100ms), Skeleton, Dashboard Clickable & Polish QA *(Selesai)*
+- [x] **Optimistic / Targeted Refresh (<100ms)**: Update state `products`, `sales`, `receivables`, `expenses` langsung dari response API saat simpan/hapus (lalu sync selektif di background), sehingga daftar langsung berubah seketika.
+- [x] **Clean URL Path tanpa `#`**: Ganti `window.location.hash` ke History API (`/dashboard`, `/items`, `/sales`, `/finance`, `/reports`, `/users`).
+- [x] **Skeleton Loader di Laporan & Layar Boot**: Ganti teks `"Memuat laporan..."` dan layar boot `"Memuat..."` dengan skeleton Bento.
+- [x] **Kartu Ringkasan Dashboard Bisa Diklik**: Klik Omzet → Laporan, Piutang → Piutang, Stok Menipis → Barang.
+- [x] **Badge Status Stok di Tabel Desktop Barang**: Tambahkan badge `Aman` / `Menipis` / `Habis` di kolom `Akhir`.
+- [x] **Pencatatan Retur di `stock_movements`**: Retur dicatat sebagai tipe `return` (mengurangi `Keluar`, bukan menambah `Masuk`).
+- [x] Verifikasi Playwright E2E (termasuk layout 1-kolom modal Tambah Barang pada `390×844`), build, deploy, dan push ke GitHub.

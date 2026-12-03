@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, CreditCard, KeyRound, LayoutDashboard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
-import { api, type Category, type Expense, type ExpenseCategory, type Product, type Sale, type User } from './api'
+import { api, type Category, type Expense, type ExpenseCategory, type Product, type ProductVariant, type Sale, type User } from './api'
 import { dict, getInitialLang, saveLang, type Lang } from './i18n'
 import { ConfirmModal } from './components/ConfirmModal'
 import { LoginView } from './components/LoginView'
@@ -13,7 +13,9 @@ import { ReportsView } from './components/ReportsView'
 type Tab = 'dashboard' | 'sales' | 'items' | 'finance' | 'reports' | 'users'
 const VALID_TABS: Tab[] = ['dashboard', 'sales', 'items', 'finance', 'reports', 'users']
 
-function readTabFromHash(): Tab {
+function readTabFromPath(): Tab {
+  const seg = window.location.pathname.replace(/^\/+|\/+$/g, '') as Tab
+  if (VALID_TABS.includes(seg)) return seg
   const h = window.location.hash.replace('#', '') as Tab
   return VALID_TABS.includes(h) ? h : 'dashboard'
 }
@@ -22,7 +24,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authChecking, setAuthChecking] = useState(true)
   const [lang, setLang] = useState<Lang>(getInitialLang)
-  const [tab, setTab] = useState<Tab>(readTabFromHash)
+  const [tab, setTab] = useState<Tab>(readTabFromPath)
 
   const toggleLang = useCallback(() => {
     setLang((prev) => {
@@ -34,15 +36,16 @@ export default function App() {
   const t = dict[lang]
 
   useEffect(() => {
-    if (window.location.hash !== `#${tab}`) {
-      window.location.hash = `#${tab}`
+    const targetPath = `/${tab}`
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history.pushState(null, '', targetPath)
     }
   }, [tab])
 
   useEffect(() => {
-    const onHash = () => setTab(readTabFromHash())
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    const onPop = () => setTab(readTabFromPath())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -66,8 +69,38 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast])
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (scope?: 'items' | 'sales' | 'finance') => {
     try {
+      if (scope === 'items') {
+        const [list, cats] = await Promise.all([api.listProducts(), api.listCategories()])
+        setProducts(list)
+        setCategories(cats)
+        return
+      }
+      if (scope === 'sales') {
+        const [list, sList, recList] = await Promise.all([
+          api.listProducts(),
+          api.listSales(),
+          api.listSales('', true),
+        ])
+        setProducts(list)
+        setSales(sList)
+        setReceivables(recList)
+        return
+      }
+      if (scope === 'finance') {
+        const [recList, sList, expList, expCats] = await Promise.all([
+          api.listSales('', true),
+          api.listSales(),
+          api.listExpenses(),
+          api.listExpenseCategories(),
+        ])
+        setReceivables(recList)
+        setSales(sList)
+        setExpenses(expList)
+        setExpenseCategories(expCats)
+        return
+      }
       const [list, cats, sList, recList, expList, expCats] = await Promise.all([
         api.listProducts(),
         api.listCategories(),
@@ -86,6 +119,57 @@ export default function App() {
       showToast(err instanceof Error ? err.message : 'Gagal memuat data')
     }
   }, [showToast])
+
+  const applyProductCreated = useCallback((p: Product) => {
+    setProducts((prev) => [p, ...prev])
+  }, [])
+
+  const applyVariantSaved = useCallback((v: ProductVariant) => {
+    setProducts((prev) =>
+      prev.map((p) => {
+        if (p.id !== v.product_id) return p
+        const exists = p.variants.some((x) => x.id === v.id)
+        return {
+          ...p,
+          name: v.product_name || p.name,
+          category: v.category || p.category,
+          brand: v.brand ?? p.brand,
+          unit: v.unit || p.unit,
+          variants: exists ? p.variants.map((x) => (x.id === v.id ? v : x)) : [...p.variants, v],
+        }
+      })
+    )
+  }, [])
+
+  const applyVariantDeleted = useCallback((variantId: number) => {
+    setProducts((prev) =>
+      prev
+        .map((p) => ({ ...p, variants: p.variants.filter((v) => v.id !== variantId) }))
+        .filter((p) => p.variants.length > 0)
+    )
+  }, [])
+
+  const applySaleSaved = useCallback((s: Sale) => {
+    setSales((prev) => {
+      const exists = prev.some((x) => x.id === s.id)
+      return exists ? prev.map((x) => (x.id === s.id ? s : x)) : [s, ...prev]
+    })
+    setReceivables((prev) => {
+      const rest = prev.filter((x) => x.id !== s.id)
+      if (s.status !== 'void' && s.remaining > 0) {
+        return [s, ...rest]
+      }
+      return rest
+    })
+  }, [])
+
+  const applyExpenseCreated = useCallback((ex: Expense) => {
+    setExpenses((prev) => [ex, ...prev])
+  }, [])
+
+  const applyExpenseDeleted = useCallback((id: number) => {
+    setExpenses((prev) => prev.filter((x) => x.id !== id))
+  }, [])
 
   const loadUsers = useCallback(async () => {
     try {
@@ -116,8 +200,20 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center text-[13px] text-[#8892A2]">
-        Memuat...
+      <div className="min-h-screen bg-[#F3F5F8]">
+        <div className="bg-white border-b border-[#E8ECF2] h-[62px] px-5 flex items-center justify-between">
+          <div className="h-6 w-36 rounded-lg bg-[#E8ECF2] animate-pulse" />
+          <div className="h-8 w-28 rounded-full bg-[#E8ECF2] animate-pulse" />
+        </div>
+        <div className="max-w-[1320px] mx-auto px-5 py-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="bg-white border border-[#E8ECF2] rounded-2xl p-4 space-y-2">
+              <div className="h-3.5 w-24 rounded bg-[#E8ECF2] animate-pulse" />
+              <div className="h-6 w-32 rounded bg-[#E8ECF2] animate-pulse" />
+              <div className="h-3 w-20 rounded bg-[#E8ECF2] animate-pulse" />
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -308,7 +404,8 @@ export default function App() {
               sales={sales}
               isOwner={isOwner}
               lang={lang}
-              onRefresh={() => loadAll()}
+              onSaleSaved={applySaleSaved}
+              onRefresh={() => loadAll('sales')}
               onToast={showToast}
             />
           )}
@@ -319,7 +416,10 @@ export default function App() {
               categories={categories}
               isOwner={isOwner}
               lang={lang}
-              onRefresh={() => loadAll()}
+              onProductCreated={applyProductCreated}
+              onVariantSaved={applyVariantSaved}
+              onVariantDeleted={applyVariantDeleted}
+              onRefresh={() => loadAll('items')}
               onToast={showToast}
             />
           )}
@@ -331,7 +431,10 @@ export default function App() {
               expenseCategories={expenseCategories}
               isOwner={isOwner}
               lang={lang}
-              onRefresh={() => loadAll()}
+              onSaleSaved={applySaleSaved}
+              onExpenseCreated={applyExpenseCreated}
+              onExpenseDeleted={applyExpenseDeleted}
+              onRefresh={() => loadAll('finance')}
               onToast={showToast}
             />
           )}

@@ -9,6 +9,7 @@ interface SalesViewProps {
   sales: Sale[]
   isOwner: boolean
   lang: Lang
+  onSaleSaved?: (s: Sale) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
 }
@@ -32,6 +33,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
   sales,
   isOwner,
   lang,
+  onSaleSaved,
   onRefresh,
   onToast,
 }) => {
@@ -165,12 +167,13 @@ export const SalesView: React.FC<SalesViewProps> = ({
             notes: '',
           })),
       })
+      onSaleSaved?.(created)
       setLines([])
       setCustomerName('')
       applyPreset('cash')
       setWaSale(created)
       onToast(`Nota ${created.invoice_no} berhasil disimpan`)
-      await onRefresh()
+      void onRefresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan nota')
     } finally {
@@ -186,10 +189,11 @@ export const SalesView: React.FC<SalesViewProps> = ({
     if (!voidTarget) return
     setVoidLoading(true)
     try {
-      await api.voidSale(voidTarget.id, 'Retur dari Penjualan Harian')
+      const voided = await api.voidSale(voidTarget.id, 'Retur dari Penjualan Harian')
+      onSaleSaved?.(voided)
       onToast(`Nota ${voidTarget.invoice_no} dibatalkan, stok kembali`)
       setVoidTarget(null)
-      await onRefresh()
+      void onRefresh()
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Gagal membatalkan nota')
     } finally {

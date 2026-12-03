@@ -189,7 +189,7 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
 		       v.initial_stock,
 		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0) AS stock_in,
-		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'out'), 0) AS stock_out,
+		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0) AS stock_out,
 		       v.current_stock, v.created_at
 		FROM product_variants v
 		JOIN products p ON p.id = v.product_id
@@ -436,7 +436,7 @@ func (s *SQLiteStore) UpdateVariant(ctx context.Context, variantID int64, in Upd
 		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
 		       v.initial_stock,
 		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
-		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'out'), 0),
+		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0),
 		       v.current_stock, v.created_at
 		FROM product_variants v
 		JOIN products p ON p.id = v.product_id
@@ -527,7 +527,7 @@ func (s *SQLiteStore) RecordStockMovement(ctx context.Context, in RecordStockInp
 		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
 		       v.initial_stock,
 		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
-		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'out'), 0),
+		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0),
 		       v.current_stock, v.created_at
 		FROM product_variants v
 		JOIN products p ON p.id = v.product_id

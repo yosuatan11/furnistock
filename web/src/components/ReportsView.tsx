@@ -111,8 +111,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
       </div>
 
       {loading && !daily && (
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-6 text-center text-[13px] text-[#8892A2]">
-          Memuat laporan...
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] space-y-2"
+            >
+              <div className="h-3.5 w-24 rounded bg-[#E8ECF2] animate-pulse" />
+              <div className="h-6 w-32 rounded bg-[#E8ECF2] animate-pulse" />
+              <div className="h-3 w-20 rounded bg-[#E8ECF2] animate-pulse" />
+            </div>
+          ))}
         </div>
       )}
 
