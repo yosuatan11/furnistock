@@ -251,7 +251,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
             {t.title_sales}
           </h1>
-          <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
+          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
             {t.sales_subtitle}
           </p>
         </div>
@@ -259,7 +259,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
           <button
             type="button"
             onClick={() => setHideCost((h) => !h)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D5DCE6] bg-white text-[12.5px] font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] font-medium cursor-pointer"
           >
             {hideCost ? <Eye size={14} /> : <EyeOff size={14} />}
             {hideCost ? t.sales_show_cost : t.sales_hide_cost}
@@ -274,7 +274,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
           {/* Smart Search Picker */}
           <div className="relative mb-2.5" ref={pickerRef}>
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8892A2]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6472]" />
             <input
               type="search"
               value={pickerQuery}
@@ -284,12 +284,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 setPickerOpen(true)
               }}
               placeholder="Ketik nama, jenis, atau kode barang untuk tambah..."
-              className="w-full pl-9 pr-3 py-2 border border-[#D5DCE6] rounded-xl text-[13px]"
+              className="w-full pl-9 pr-3 py-2 border border-[#8A94A6] rounded-xl text-[13px]"
             />
             {pickerOpen && (
-              <div className="absolute left-0 right-0 mt-1 bg-white border border-[#D5DCE6] rounded-xl shadow-lg z-30 max-h-64 overflow-y-auto divide-y divide-[#E8ECF2]">
+              <div className="absolute left-0 right-0 mt-1 bg-white border border-[#8A94A6] rounded-xl shadow-lg z-30 max-h-64 overflow-y-auto divide-y divide-[#E8ECF2]">
                 {pickerMatches.length === 0 ? (
-                  <div className="p-3 text-center text-[12.5px] text-[#8892A2]">
+                  <div className="p-3 text-center text-[12.5px] text-[#5B6472]">
                     Barang tidak ditemukan
                   </div>
                 ) : (
@@ -307,7 +307,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                             <span className="font-normal text-[#4B5563]">— {v.variant_name}</span>
                           )}
                         </div>
-                        <div className="text-[11.5px] text-[#8892A2]">
+                        <div className="text-xs text-[#5B6472]">
                           {v.code} · Stok:{' '}
                           <strong className={v.current_stock <= 0 ? 'text-[#DC2626]' : ''}>
                             {v.current_stock} {v.unit}
@@ -326,13 +326,13 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
           {/* 3 Top Quick Chips */}
           <div className="flex flex-wrap items-center gap-1.5 mb-4">
-            <span className="text-[11.5px] text-[#8892A2] mr-1">Cepat:</span>
+            <span className="text-xs text-[#5B6472] mr-1">Cepat:</span>
             {allVariants.slice(0, 3).map((v) => (
               <button
                 key={v.id}
                 type="button"
                 onClick={() => addVariantToNota(v)}
-                className="px-2.5 py-1 rounded-full border border-[#D5DCE6] bg-white text-[12px] font-medium hover:border-[#2584E8] hover:text-[#2584E8] cursor-pointer"
+                className="px-2.5 py-1 rounded-full border border-[#8A94A6] bg-white text-[12px] font-medium hover:border-[#2584E8] hover:text-[#2584E8] cursor-pointer"
               >
                 + {v.product_name} {v.variant_name !== 'Standard' ? v.variant_name : ''}
               </button>
@@ -348,25 +348,25 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 type="date"
                 value={saleDate}
                 onChange={(e) => setSaleDate(e.target.value)}
-                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
               />
             </div>
             <div>
               <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
-                Pelanggan <span className="text-[11px] text-[#8892A2]">(Opsional)</span>
+                Pelanggan <span className="text-xs text-[#5B6472]">(Opsional)</span>
               </label>
               <input
                 type="text"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Pelanggan Umum / Ibu Rina"
-                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
               />
             </div>
           </div>
 
           {lines.length === 0 ? (
-            <div className="py-8 text-center border border-dashed border-[#D5DCE6] rounded-xl text-[12.5px] text-[#8892A2]">
+            <div className="py-8 text-center border border-dashed border-[#8A94A6] rounded-xl text-[12.5px] text-[#5B6472]">
               Belum ada barang di nota. Cari atau tap barang di atas.
             </div>
           ) : (
@@ -387,14 +387,14 @@ export const SalesView: React.FC<SalesViewProps> = ({
                           {l.variant.product_name}{' '}
                           {l.variant.variant_name !== 'Standard' ? `(${l.variant.variant_name})` : ''}
                         </div>
-                        <div className="text-[11.5px] text-[#8892A2]">
+                        <div className="text-xs text-[#5B6472]">
                           {l.variant.code} · Sisa stok: {l.variant.current_stock} {l.variant.unit}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1 text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
+                        className="p-1 text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
                       >
                         <Trash2 size={14} />
                       </button>
@@ -402,10 +402,10 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11.5px] text-[#4B5563] mb-1">
+                        <label className="block text-xs text-[#4B5563] mb-1">
                           Jumlah ({l.variant.unit}) *
                         </label>
-                        <div className="flex items-center border border-[#D5DCE6] rounded-lg bg-white h-9 overflow-hidden">
+                        <div className="flex items-center border border-[#8A94A6] rounded-lg bg-white h-9 overflow-hidden">
                           <button
                             type="button"
                             onClick={() =>
@@ -441,7 +441,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11.5px] text-[#4B5563] mb-1">
+                        <label className="block text-xs text-[#4B5563] mb-1">
                           Harga Jual (Acuan: {rp(l.variant.default_sell_price)})
                         </label>
                         <input
@@ -454,12 +454,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                               prev.map((x, i) => (i === idx ? { ...x, sellPrice: val } : x))
                             )
                           }}
-                          className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg bg-white text-[13px] tabular"
+                          className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg bg-white text-[13px] tabular"
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-dashed border-[#D5DCE6] text-[12px]">
+                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-dashed border-[#8A94A6] text-[12px]">
                       <span>
                         Subtotal: <strong className="tabular">{rp(subSell)}</strong>
                       </span>
@@ -494,7 +494,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   { method: 'transfer', paymentType: 'full', amount: receivable },
                 ])
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D5DCE6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
             >
               <Plus size={13} />
               Metode
@@ -521,10 +521,10 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 key={key}
                 type="button"
                 onClick={() => applyPreset(key)}
-                className={`px-2 py-2 rounded-lg border text-[11.5px] font-semibold cursor-pointer ${
+                className={`px-2 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
                   preset === key
                     ? 'bg-[#EBF4FF] border-[#2584E8] text-[#2584E8]'
-                    : 'bg-white border-[#D5DCE6] text-[#4B5563]'
+                    : 'bg-white border-[#8A94A6] text-[#4B5563]'
                 }`}
               >
                 {label}
@@ -544,7 +544,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       prev.map((x, i) => (i === idx ? { ...x, method: m } : x))
                     )
                   }}
-                  className="px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] bg-white"
+                  className="px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] bg-white"
                 >
                   <option value="cash">Cash / Tunai</option>
                   <option value="transfer">Transfer Bank</option>
@@ -561,13 +561,13 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       prev.map((x, i) => (i === idx ? { ...x, amount: amt } : x))
                     )
                   }}
-                  className="px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] tabular"
+                  className="px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] tabular"
                 />
                 {payments.length > 1 && (
                   <button
                     type="button"
                     onClick={() => setPayments((prev) => prev.filter((_, i) => i !== idx))}
-                    className="p-1.5 text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
+                    className="p-1.5 text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -615,7 +615,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             type="button"
             disabled={saving}
             onClick={handleSaveSale}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
           >
             {saving ? 'Menyimpan...' : 'Simpan Nota Penjualan'}
           </button>
@@ -626,13 +626,13 @@ export const SalesView: React.FC<SalesViewProps> = ({
       <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)] mt-4">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-[14.5px] font-bold m-0">Riwayat Penjualan Terbaru</h2>
-          <span className="text-[12px] text-[#8892A2]">{sales.length} nota</span>
+          <span className="text-[12px] text-[#5B6472]">{sales.length} nota</span>
         </div>
 
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
+              <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
                 <th className="py-2.5 px-3">Nota</th>
                 <th className="py-2.5 px-3">Tanggal</th>
                 <th className="py-2.5 px-3">Pelanggan</th>
@@ -646,7 +646,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             <tbody>
               {sales.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#8892A2]">
+                  <td colSpan={8} className="py-8 text-center text-[#5B6472]">
                     Belum ada transaksi penjualan.
                   </td>
                 </tr>
@@ -669,17 +669,17 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     )}
                     <td className="py-2.5 px-3">
                       {s.status === 'paid' && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF3] text-[#16A34A]">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#ECFDF3] text-[#16A34A]">
                           Lunas
                         </span>
                       )}
                       {(s.status === 'partial' || s.status === 'credit') && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFFBEB] text-[#D97706]">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FFFBEB] text-[#D97706]">
                           Piutang {rp(s.remaining)}
                         </span>
                       )}
                       {s.status === 'void' && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FEF2F2] text-[#DC2626]">
                           Retur / Batal
                         </span>
                       )}
@@ -689,7 +689,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setWaSale(s)}
-                          className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] hover:bg-white cursor-pointer"
+                          className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs hover:bg-white cursor-pointer"
                         >
                           Nota WA
                         </button>
@@ -697,7 +697,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => void handleVoid(s)}
-                            className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                            className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
                           >
                             Retur
                           </button>
@@ -714,7 +714,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
         {/* Mobile List Card View */}
         <div className="md:hidden space-y-2.5">
           {sales.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#8892A2]">
+            <div className="py-6 text-center text-[13px] text-[#5B6472]">
               Belum ada transaksi penjualan.
             </div>
           ) : (
@@ -728,22 +728,22 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     <div className="text-[13px] font-bold text-[#111827]">
                       {s.customer_name || 'Pelanggan Umum'}
                     </div>
-                    <div className="text-[11px] text-[#8892A2] tabular">
+                    <div className="text-xs text-[#5B6472] tabular">
                       {s.invoice_no} · {s.sale_date}
                     </div>
                   </div>
                   {s.status === 'paid' && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF3] text-[#16A34A]">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#ECFDF3] text-[#16A34A]">
                       Lunas
                     </span>
                   )}
                   {(s.status === 'partial' || s.status === 'credit') && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFFBEB] text-[#D97706] tabular">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FFFBEB] text-[#D97706] tabular">
                       Piutang {rp(s.remaining)}
                     </span>
                   )}
                   {s.status === 'void' && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF2F2] text-[#DC2626]">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FEF2F2] text-[#DC2626]">
                       Retur / Batal
                     </span>
                   )}
@@ -759,7 +759,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       {rp(s.total_amount)}
                     </div>
                     {isOwner && !hideCost && (
-                      <div className="text-[11.5px] font-semibold tabular text-[#16A34A]">
+                      <div className="text-xs font-semibold tabular text-[#16A34A]">
                         Laba: +{rp(s.gross_profit)}
                       </div>
                     )}
@@ -768,7 +768,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setWaSale(s)}
-                      className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-medium cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-medium cursor-pointer"
                     >
                       Nota WA
                     </button>
@@ -776,7 +776,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleVoid(s)}
-                        className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-medium text-[#DC2626] cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-medium text-[#DC2626] cursor-pointer"
                       >
                         Retur
                       </button>
@@ -798,7 +798,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setWaSale(null)}
-                className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] text-[12px] cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] cursor-pointer"
               >
                 Tutup
               </button>
@@ -806,16 +806,16 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
             {/* Visual Receipt */}
             <div className="border border-[#E8ECF2] rounded-xl p-4 bg-[#FAFBFC] text-[12.5px] text-[#111827] mb-3.5 print:border-0 print:bg-white print:p-2">
-              <div className="flex items-start justify-between border-b border-dashed border-[#D5DCE6] pb-3 mb-3">
+              <div className="flex items-start justify-between border-b border-dashed border-[#8A94A6] pb-3 mb-3">
                 <div>
                   <div className="text-[16px] font-extrabold tracking-tight text-[#111827]">
                     FURNISTOCK
                   </div>
-                  <div className="text-[11px] text-[#8892A2]">Nota Penjualan Toko Furniture</div>
+                  <div className="text-xs text-[#5B6472]">Nota Penjualan Toko Furniture</div>
                 </div>
                 <div className="text-right">
                   <div className="font-bold tabular text-[12px]">{waSale.invoice_no}</div>
-                  <div className="text-[11px] text-[#8892A2] tabular">{waSale.sale_date}</div>
+                  <div className="text-xs text-[#5B6472] tabular">{waSale.sale_date}</div>
                 </div>
               </div>
 
@@ -824,7 +824,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 <span className="font-semibold">{waSale.customer_name || 'Pelanggan Umum'}</span>
               </div>
 
-              <div className="border-y border-dashed border-[#D5DCE6] py-2.5 mb-3 space-y-2">
+              <div className="border-y border-dashed border-[#8A94A6] py-2.5 mb-3 space-y-2">
                 {waSale.items.map((it) => (
                   <div key={it.id} className="flex items-start justify-between gap-2">
                     <div>
@@ -832,7 +832,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         {it.product_name}
                         {it.variant_name && it.variant_name !== 'Standard' ? ` (${it.variant_name})` : ''}
                       </div>
-                      <div className="text-[11px] text-[#6B7280] tabular">
+                      <div className="text-xs text-[#6B7280] tabular">
                         {it.qty} {it.unit} × {rp(it.sell_price)}
                       </div>
                     </div>
@@ -850,7 +850,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 </div>
 
                 {(waSale.payments ?? []).length > 0 && (
-                  <div className="pt-1 space-y-1 text-[11.5px] text-[#4B5563]">
+                  <div className="pt-1 space-y-1 text-xs text-[#4B5563]">
                     {(waSale.payments ?? []).map((p) => (
                       <div key={p.id} className="flex justify-between">
                         <span>
@@ -865,22 +865,22 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 <div className="flex items-center justify-between pt-2 border-t border-[#E8ECF2] mt-2">
                   <span className="text-[12px] text-[#6B7280]">Status Pembayaran</span>
                   {waSale.status === 'void' ? (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF2F2] text-[#DC2626]">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#FEF2F2] text-[#DC2626]">
                       RETUR / BATAL
                     </span>
                   ) : waSale.remaining > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#D97706] tabular">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#D97706] tabular">
                       SISA PIUTANG {rp(waSale.remaining)}
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#ECFDF3] text-[#16A34A]">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#ECFDF3] text-[#16A34A]">
                       LUNAS
                     </span>
                   )}
                 </div>
 
                 {waSale.notes && (
-                  <div className="text-[11px] text-[#6B7280] pt-1">Catatan: {waSale.notes}</div>
+                  <div className="text-xs text-[#6B7280] pt-1">Catatan: {waSale.notes}</div>
                 )}
               </div>
             </div>
@@ -892,7 +892,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   navigator.clipboard?.writeText(buildWaText(waSale)).catch(() => {})
                   onToast('Teks nota disalin untuk WhatsApp')
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 <Copy size={14} />
                 Salin Teks WA
@@ -900,7 +900,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-semibold cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-semibold cursor-pointer"
               >
                 <Printer size={14} />
                 Cetak

@@ -100,14 +100,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
             {t.title_dashboard}
           </h1>
-          <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
+          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
             {t.dash_subtitle} ({today}).
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('sales')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
         >
           {t.dash_new_sale}
         </button>
@@ -118,9 +118,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+          className="text-left bg-white border border-[#E8ECF2] hover:border-[#1E63C6] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
         >
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5B6472]">
             <span>{t.dash_today_sales}</span>
             <Wallet size={14} className="text-[#2584E8]" />
           </div>
@@ -131,7 +131,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               rp(isOwner && daily ? daily.total_sales : todaySalesFallback)
             )}
           </div>
-          <div className="text-[11.5px] text-[#8892A2] mt-0.5">
+          <div className="text-xs text-[#5B6472] mt-0.5">
             {isOwner && daily ? `${daily.total_units_sold} unit` : `${today}`}
           </div>
         </button>
@@ -140,9 +140,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('reports')}
-            className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+            className="text-left bg-white border border-[#E8ECF2] hover:border-[#1E63C6] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
           >
-            <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#5B6472]">
               <span>{t.dash_month_sales}</span>
               <TrendingUp size={14} className="text-[#16A34A]" />
             </div>
@@ -153,7 +153,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="inline-block h-6 w-28 rounded bg-[#E8ECF2] animate-pulse" />
               )}
             </div>
-            <div className="text-[11.5px] text-[#16A34A] font-medium mt-0.5 tabular">
+            <div className="text-xs text-[#16A34A] font-medium mt-0.5 tabular">
               {t.dash_net_profit}:{' '}
               {monthly ? (
                 rp(monthly.net_profit)
@@ -166,32 +166,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('items')}
-            className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+            className="text-left bg-white border border-[#E8ECF2] hover:border-[#1E63C6] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
           >
-            <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#5B6472]">
               <span>{t.dash_total_items}</span>
               <Package size={14} className="text-[#2584E8]" />
             </div>
             <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
               {products.length}
             </div>
-            <div className="text-[11.5px] text-[#8892A2] mt-0.5">{totalVariants} variants</div>
+            <div className="text-xs text-[#5B6472] mt-0.5">{totalVariants} variants</div>
           </button>
         )}
 
         <button
           type="button"
           onClick={() => onNavigate('finance')}
-          className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+          className="text-left bg-white border border-[#E8ECF2] hover:border-[#1E63C6] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
         >
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5B6472]">
             <span>{t.dash_receivables}</span>
             <CreditCard size={14} className="text-[#D97706]" />
           </div>
           <div className="text-[20px] font-bold text-[#D97706] tabular mt-1">
             {rp(totalReceivable)}
           </div>
-          <div className="text-[11.5px] text-[#8892A2] mt-0.5">
+          <div className="text-xs text-[#5B6472] mt-0.5">
             {receivables.length} {t.dash_active_invoices}
           </div>
         </button>
@@ -199,16 +199,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('items')}
-          className="text-left bg-white border border-[#E8ECF2] hover:border-[#3B97F7] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
+          className="text-left bg-white border border-[#E8ECF2] hover:border-[#1E63C6] transition-colors rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] cursor-pointer"
         >
-          <div className="flex items-center justify-between text-[11.5px] font-medium text-[#8892A2]">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5B6472]">
             <span>{t.dash_low_stock}</span>
             <AlertTriangle size={14} className="text-[#DC2626]" />
           </div>
           <div className="text-[20px] font-bold text-[#DC2626] tabular mt-1">
             {lowStockVariants.length}
           </div>
-          <div className="text-[11.5px] text-[#8892A2] mt-0.5">{t.dash_restock_soon}</div>
+          <div className="text-xs text-[#5B6472] mt-0.5">{t.dash_restock_soon}</div>
         </button>
       </div>
 
@@ -226,7 +226,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
           {lowStockVariants.length === 0 ? (
-            <div className="text-[12.5px] text-[#8892A2] py-4 text-center">
+            <div className="text-[12.5px] text-[#5B6472] py-4 text-center">
               {t.dash_all_stock_safe}
             </div>
           ) : (
@@ -240,10 +240,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="text-[12.5px] font-semibold text-[#111827]">
                       {v.productName} — {v.variantName}
                     </div>
-                    <div className="text-[11px] text-[#8892A2]">{v.code}</div>
+                    <div className="text-xs text-[#5B6472]">{v.code}</div>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11.5px] font-bold tabular ${
+                    className={`px-2 py-0.5 rounded-full text-xs font-bold tabular ${
                       v.stock <= 0 ? 'bg-[#FEF2F2] text-[#DC2626]' : 'bg-[#FFFBEB] text-[#D97706]'
                     }`}
                   >
@@ -267,7 +267,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
           {receivables.length === 0 ? (
-            <div className="text-[12.5px] text-[#8892A2] py-4 text-center">
+            <div className="text-[12.5px] text-[#5B6472] py-4 text-center">
               {t.dash_no_receivables}
             </div>
           ) : (
@@ -281,7 +281,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="text-[12.5px] font-semibold text-[#111827]">
                       {s.customer_name || 'Pelanggan'}
                     </div>
-                    <div className="text-[11px] text-[#8892A2]">
+                    <div className="text-xs text-[#5B6472]">
                       {s.invoice_no} · {s.sale_date}
                     </div>
                   </div>
@@ -317,7 +317,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="text-[14px] font-bold text-[#2584E8] tabular mt-0.5">
                   {rp(c.total_sales)}
                 </div>
-                <div className="text-[11px] text-[#8892A2] tabular">
+                <div className="text-xs text-[#5B6472] tabular">
                   {c.qty_sold} unit · Laba {rp(c.gross_profit)}
                 </div>
               </div>

@@ -51,7 +51,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
     return (
       <div className="bg-white border border-[#E8ECF2] rounded-2xl p-8 text-center shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
         <h2 className="text-[18px] font-bold mb-1">{t.reports_restricted_title}</h2>
-        <p className="text-[13px] text-[#8892A2]">{t.reports_restricted_desc}</p>
+        <p className="text-[13px] text-[#5B6472]">{t.reports_restricted_desc}</p>
       </div>
     )
   }
@@ -68,7 +68,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
             {t.title_reports}
           </h1>
-          <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
+          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
             {t.reports_subtitle}
           </p>
         </div>
@@ -82,27 +82,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
               setDate(v)
               if (v.length >= 7) setMonth(v.slice(0, 7))
             }}
-            className="px-3 py-1.5 rounded-xl border border-[#D5DCE6] bg-white text-[12.5px] tabular"
+            className="px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
           />
           <input
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-[#D5DCE6] bg-white text-[12.5px] tabular"
+            className="px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
           />
           <a
             href={`/api/export/report.xlsx?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`}
             onClick={() =>
               onToast(lang === 'id' ? 'File Excel sedang diunduh...' : 'Downloading Excel file...')
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold no-underline"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold no-underline"
           >
             <FileSpreadsheet size={14} />
             {t.reports_export}
           </a>
           <a
             href="/api/backup"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#8A94A6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
           >
             <Database size={14} className="text-[#4B5563]" />
             {t.reports_backup}
@@ -137,37 +137,37 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Penjualan Harian</div>
+              <div className="text-xs font-medium text-[#5B6472]">Penjualan Harian</div>
               <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
                 {rp(daily.total_sales)}
               </div>
-              <div className="text-[11.5px] text-[#4B5563] mt-0.5 tabular">
+              <div className="text-xs text-[#4B5563] mt-0.5 tabular">
                 {daily.total_units_sold} unit terjual
               </div>
             </div>
 
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Total Modal (HPP)</div>
+              <div className="text-xs font-medium text-[#5B6472]">Total Modal (HPP)</div>
               <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
                 {rp(daily.total_cost)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">Moving Average</div>
+              <div className="text-xs text-[#5B6472] mt-0.5">Moving Average</div>
             </div>
 
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Laba Kotor Harian</div>
+              <div className="text-xs font-medium text-[#5B6472]">Laba Kotor Harian</div>
               <div className="text-[20px] font-bold text-[#16A34A] tabular mt-1">
                 {rp(daily.gross_profit)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">Penjualan - HPP</div>
+              <div className="text-xs text-[#5B6472] mt-0.5">Penjualan - HPP</div>
             </div>
 
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Pengeluaran Harian</div>
+              <div className="text-xs font-medium text-[#5B6472]">Pengeluaran Harian</div>
               <div className="text-[20px] font-bold text-[#DC2626] tabular mt-1">
                 {rp(daily.total_expenses)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">Operasional</div>
+              <div className="text-xs text-[#5B6472] mt-0.5">Operasional</div>
             </div>
           </div>
 
@@ -250,33 +250,33 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Omzet Bulanan</div>
+              <div className="text-xs font-medium text-[#5B6472]">Omzet Bulanan</div>
               <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
                 {rp(monthly.total_sales)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">HPP: {rp(monthly.total_cost)}</div>
+              <div className="text-xs text-[#5B6472] mt-0.5">HPP: {rp(monthly.total_cost)}</div>
             </div>
 
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Laba Kotor Bulanan</div>
+              <div className="text-xs font-medium text-[#5B6472]">Laba Kotor Bulanan</div>
               <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
                 {rp(monthly.gross_profit)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">Sebelum beban</div>
+              <div className="text-xs text-[#5B6472] mt-0.5">Sebelum beban</div>
             </div>
 
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Total Pengeluaran</div>
+              <div className="text-xs font-medium text-[#5B6472]">Total Pengeluaran</div>
               <div className="text-[20px] font-bold text-[#DC2626] tabular mt-1">
                 {rp(monthly.total_expenses)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">
+              <div className="text-xs text-[#5B6472] mt-0.5">
                 Piutang aktif: {rp(monthly.total_piutang)}
               </div>
             </div>
 
             <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[11.5px] font-medium text-[#8892A2]">Laba Bersih Bulanan</div>
+              <div className="text-xs font-medium text-[#5B6472]">Laba Bersih Bulanan</div>
               <div
                 className={`text-[20px] font-bold tabular mt-1 ${
                   monthly.net_profit >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'
@@ -284,7 +284,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
               >
                 {rp(monthly.net_profit)}
               </div>
-              <div className="text-[11.5px] text-[#8892A2] mt-0.5">Laba Kotor - Pengeluaran</div>
+              <div className="text-xs text-[#5B6472] mt-0.5">Laba Kotor - Pengeluaran</div>
             </div>
           </div>
 
@@ -293,7 +293,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
               Penjualan &amp; Laba Kotor per Kategori ({monthly.month})
             </div>
             {monthly.by_category.length === 0 ? (
-              <div className="text-[12.5px] text-[#8892A2] py-4 text-center">
+              <div className="text-[12.5px] text-[#5B6472] py-4 text-center">
                 Belum ada transaksi penjualan pada bulan ini.
               </div>
             ) : (
@@ -301,7 +301,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse text-[13px]">
                     <thead>
-                      <tr className="border-b border-[#E8ECF2] text-[11.5px] text-[#8892A2]">
+                      <tr className="border-b border-[#E8ECF2] text-xs text-[#5B6472]">
                         <th className="py-2 pr-3">Kategori</th>
                         <th className="py-2 px-3 text-right">Unit Terjual</th>
                         <th className="py-2 px-3 text-right">Total Penjualan</th>
@@ -331,7 +331,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                     >
                       <div>
                         <div className="text-[13px] font-bold text-[#111827]">{c.category}</div>
-                        <div className="text-[11.5px] text-[#8892A2] tabular">
+                        <div className="text-xs text-[#5B6472] tabular">
                           {c.qty_sold} unit terjual
                         </div>
                       </div>
@@ -339,7 +339,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                         <div className="text-[13px] font-bold tabular text-[#111827]">
                           {rp(c.total_sales)}
                         </div>
-                        <div className="text-[11.5px] font-semibold tabular text-[#16A34A]">
+                        <div className="text-xs font-semibold tabular text-[#16A34A]">
                           +{rp(c.gross_profit)}
                         </div>
                       </div>

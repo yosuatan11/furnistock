@@ -256,7 +256,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
             {t.title_items}
           </h1>
-          <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
+          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
             {t.items_subtitle}
           </p>
         </div>
@@ -266,7 +266,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             onClick={() =>
               onToast(lang === 'id' ? 'File Excel sedang diunduh...' : 'Downloading Excel file...')
             }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#8A94A6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
           >
             <FileSpreadsheet size={14} className="text-[#16A34A]" />
             {t.items_export}
@@ -278,7 +278,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               setFormErr('')
               setCatModalOpen(true)
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#8A94A6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] cursor-pointer"
           >
             <Tags size={14} />
             {t.items_manage_cat}
@@ -286,7 +286,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           <button
             type="button"
             onClick={openNewProduct}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
           >
             <Plus size={15} />
             {t.items_add}
@@ -298,19 +298,19 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         <div className="p-4 border-b border-[#E8ECF2] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-56">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#8892A2]" />
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5B6472]" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t.items_search_ph}
-                className="w-full pl-8 pr-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px]"
+                className="w-full pl-8 pr-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px]"
               />
             </div>
             <select
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
-              className="px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] bg-white cursor-pointer"
+              className="px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] bg-white cursor-pointer"
             >
               <option value="all">{t.items_all_cat}</option>
               {categories.map((c) => (
@@ -327,14 +327,14 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 onRefresh()
                 onToast(lang === 'id' ? 'List barang di-reset' : 'Item list reset')
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] font-medium bg-white text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] font-medium bg-white text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
               title="Reset pencarian, filter & muat ulang list"
             >
               <RotateCcw size={13} />
               {t.items_reset}
             </button>
           </div>
-          <span className="text-[12px] text-[#8892A2]">
+          <span className="text-[12px] text-[#5B6472]">
             {filtered.length} {t.items_models}
           </span>
         </div>
@@ -342,7 +342,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
+              <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
                 <th className="py-2.5 px-3.5">Kode</th>
                 <th className="py-2.5 px-3.5">Nama Barang &amp; Jenis</th>
                 <th className="py-2.5 px-3.5">Kategori / Merek</th>
@@ -367,13 +367,13 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   <React.Fragment key={p.id}>
                     {isMulti && (
                       <tr className="border-b border-[#E8ECF2] text-[13px]">
-                        <td className="py-2.5 px-3.5 text-[11.5px] text-[#8892A2] font-medium">INDUK</td>
+                        <td className="py-2.5 px-3.5 text-xs text-[#5B6472] font-medium">INDUK</td>
                         <td className="py-2.5 px-3.5 font-semibold text-[#111827]">{p.name}</td>
                         <td className="py-2.5 px-3.5 text-[#4B5563]">
                           {p.category} · {p.brand || '-'}
                         </td>
-                        {isOwner && <td className="py-2.5 px-3 text-right text-[#8892A2]">—</td>}
-                        <td className="py-2.5 px-3 text-right text-[#8892A2]">—</td>
+                        {isOwner && <td className="py-2.5 px-3 text-right text-[#5B6472]">—</td>}
+                        <td className="py-2.5 px-3 text-right text-[#5B6472]">—</td>
                         <td className="py-2.5 px-2.5 text-right tabular">{sumInit}</td>
                         <td className="py-2.5 px-2.5 text-right tabular">{sumIn}</td>
                         <td className="py-2.5 px-2.5 text-right tabular">{sumOut}</td>
@@ -382,7 +382,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openAddVariant(p)}
-                            className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] text-[11.5px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-xs font-medium hover:bg-[#F8FAFC] cursor-pointer"
                           >
                             + Jenis
                           </button>
@@ -407,7 +407,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             <div>
                               <span className="font-semibold text-[#111827]">{p.name}</span>
                               {v.variant_name !== 'Standard' && (
-                                <span className="text-[12px] text-[#8892A2]"> · {v.variant_name}</span>
+                                <span className="text-[12px] text-[#5B6472]"> · {v.variant_name}</span>
                               )}
                             </div>
                           )}
@@ -429,7 +429,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         <td className="py-2.5 px-2.5 text-right tabular whitespace-nowrap">
                           <span className="font-bold mr-1.5">{v.current_stock}</span>
                           <span
-                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                            className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
                               v.current_stock <= 0
                                 ? 'bg-[#FEF2F2] text-[#DC2626]'
                                 : v.current_stock <= 2
@@ -446,7 +446,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openAddVariant(p)}
-                                className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] hover:bg-[#F8FAFC] cursor-pointer"
+                                className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs hover:bg-[#F8FAFC] cursor-pointer"
                               >
                                 + Jenis
                               </button>
@@ -454,21 +454,21 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openStock(v, 'in')}
-                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
+                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
                             >
                               + Masuk
                             </button>
                             <button
                               type="button"
                               onClick={() => openEdit(v)}
-                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] hover:bg-[#F8FAFC] cursor-pointer"
+                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs hover:bg-[#F8FAFC] cursor-pointer"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => void openHistory(v)}
-                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-[11.5px] text-[#2584E8] hover:bg-[#EFF6FF] cursor-pointer"
+                              className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs text-[#2584E8] hover:bg-[#EFF6FF] cursor-pointer"
                             >
                               Riwayat
                             </button>
@@ -486,7 +486,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         {/* Mobile List Card View */}
         <div className="md:hidden divide-y divide-[#E8ECF2]">
           {filtered.length === 0 ? (
-            <div className="p-6 text-center text-[13px] text-[#8892A2]">
+            <div className="p-6 text-center text-[13px] text-[#5B6472]">
               Tidak ada barang yang cocok.
             </div>
           ) : (
@@ -497,7 +497,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[14px] font-bold text-[#111827]">{p.name}</div>
-                      <div className="text-[11.5px] text-[#8892A2]">
+                      <div className="text-xs text-[#5B6472]">
                         {p.category}
                         {p.brand ? ` · ${p.brand}` : ''} · {p.unit}
                       </div>
@@ -505,7 +505,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => openAddVariant(p)}
-                      className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#111827] cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#111827] cursor-pointer shrink-0"
                     >
                       + Jenis
                     </button>
@@ -519,7 +519,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-white border border-[#E8ECF2] text-[10.5px] font-semibold text-[#4B5563] mr-1.5">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-white border border-[#E8ECF2] text-xs font-semibold text-[#4B5563] mr-1.5">
                               {v.code}
                             </span>
                             {isMulti && (
@@ -529,7 +529,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             )}
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular shrink-0 ${
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold tabular shrink-0 ${
                               v.current_stock <= 0
                                 ? 'bg-[#FEF2F2] text-[#DC2626]'
                                 : v.current_stock <= 2
@@ -544,14 +544,14 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         <div className="grid grid-cols-2 gap-2 text-[12px]">
                           {isOwner && (
                             <div>
-                              <span className="text-[#8892A2] block text-[10.5px]">Modal (Avg)</span>
+                              <span className="text-[#5B6472] block text-xs">Modal (Avg)</span>
                               <span className="font-semibold tabular text-[#111827]">
                                 {rp(v.cost_price)}
                               </span>
                             </div>
                           )}
                           <div>
-                            <span className="text-[#8892A2] block text-[10.5px]">Jual Acuan</span>
+                            <span className="text-[#5B6472] block text-xs">Jual Acuan</span>
                             <span className="font-semibold tabular text-[#2584E8]">
                               {rp(v.default_sell_price)}
                             </span>
@@ -562,21 +562,21 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openStock(v, 'in')}
-                            className="flex-1 py-1.5 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#16A34A] cursor-pointer"
+                            className="flex-1 py-1.5 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#16A34A] cursor-pointer"
                           >
                             + Masuk
                           </button>
                           <button
                             type="button"
                             onClick={() => openEdit(v)}
-                            className="flex-1 py-1.5 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#111827] cursor-pointer"
+                            className="flex-1 py-1.5 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#111827] cursor-pointer"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => void openHistory(v)}
-                            className="flex-1 py-1.5 rounded-lg border border-[#D5DCE6] bg-white text-[11.5px] font-semibold text-[#2584E8] cursor-pointer"
+                            className="flex-1 py-1.5 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#2584E8] cursor-pointer"
                           >
                             Riwayat
                           </button>
@@ -598,7 +598,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             <h2 className="text-[16px] font-bold mb-1">
               {addParent ? `Tambah Jenis — ${addParent.name}` : 'Tambah Barang Baru'}
             </h2>
-            <p className="text-[12px] text-[#8892A2] mb-4">Tanda * wajib diisi.</p>
+            <p className="text-[12px] text-[#5B6472] mb-4">Tanda * wajib diisi.</p>
             {formErr && (
               <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
                 {formErr}
@@ -616,7 +616,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
                       placeholder="Contoh: Kursi Kayu Jati"
-                      className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                      className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -627,7 +627,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       <select
                         value={formCat}
                         onChange={(e) => setFormCat(e.target.value)}
-                        className="w-full px-2 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                        className="w-full px-2 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
                       >
                         {categories.map((c) => (
                           <option key={c.id} value={c.name}>{c.name}</option>
@@ -641,7 +641,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         value={formBrand}
                         onChange={(e) => setFormBrand(e.target.value)}
                         placeholder="Contoh: Jati"
-                        className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                        className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                       />
                     </div>
                     <div>
@@ -649,7 +649,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       <select
                         value={formUnit}
                         onChange={(e) => setFormUnit(e.target.value)}
-                        className="w-full px-2 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                        className="w-full px-2 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
                       >
                         {UNITS.map((u) => (
                           <option key={u}>{u}</option>
@@ -670,7 +670,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     value={formCode}
                     onChange={(e) => setFormCode(e.target.value)}
                     placeholder="Contoh: KRS-JAT-01"
-                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] uppercase"
+                    className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] uppercase"
                   />
                 </div>
                 <div>
@@ -682,7 +682,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     value={formVName}
                     onChange={(e) => setFormVName(e.target.value)}
                     placeholder="Contoh: Standard / 200×200"
-                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                   />
                 </div>
               </div>
@@ -695,7 +695,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     min={0}
                     value={formCost}
                     onChange={(e) => setFormCost(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                    className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
                 <div>
@@ -705,7 +705,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     min={0}
                     value={formSell}
                     onChange={(e) => setFormSell(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                    className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
                 <div>
@@ -715,7 +715,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     min={0}
                     value={formInit}
                     onChange={(e) => setFormInit(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                    className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
               </div>
@@ -725,7 +725,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
-                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+                className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
               </button>
@@ -733,7 +733,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleSaveNew}
-                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {saving ? 'Menyimpan...' : 'Simpan'}
               </button>
@@ -759,7 +759,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   type="text"
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
-                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -769,7 +769,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     type="text"
                     value={formVName}
                     onChange={(e) => setFormVName(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                   />
                 </div>
                 <div>
@@ -778,7 +778,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     type="text"
                     value={formBrand}
                     onChange={(e) => setFormBrand(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                   />
                 </div>
               </div>
@@ -791,7 +791,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       min={0}
                       value={formCost}
                       onChange={(e) => setFormCost(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                      className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                     />
                   </div>
                 )}
@@ -802,7 +802,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     min={0}
                     value={formSell}
                     onChange={(e) => setFormSell(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                    className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
               </div>
@@ -827,7 +827,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
-                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+                className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
               </button>
@@ -835,7 +835,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveEdit}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan'}
                 </button>
@@ -852,7 +852,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             <h2 className="text-[16px] font-bold mb-1">
               {stockTarget.type === 'in' ? 'Catat Stok Masuk' : 'Catat Stok Keluar'}
             </h2>
-            <p className="text-[12px] text-[#8892A2] mb-4">
+            <p className="text-[12px] text-[#5B6472] mb-4">
               {stockTarget.v.code} · {stockTarget.v.product_name} ({stockTarget.v.variant_name}) · Stok:{' '}
               {stockTarget.v.current_stock}
             </p>
@@ -869,7 +869,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   min={1}
                   value={movQty}
                   onChange={(e) => setMovQty(Number(e.target.value))}
-                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                 />
               </div>
               {stockTarget.type === 'in' && isOwner && (
@@ -882,7 +882,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     min={0}
                     value={movCost}
                     onChange={(e) => setMovCost(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                    className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                   <label className="inline-flex items-center gap-2 mt-1.5 text-[12px] text-[#4B5563] cursor-pointer">
                     <input
@@ -893,7 +893,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     Hitung ulang harga modal rata-rata (Moving Average)
                   </label>
                   {movUpdateCost && movQty > 0 && (
-                    <div className="mt-1 text-[11.5px] text-[#1B6EC8] bg-[#EFF6FF] rounded-lg px-2.5 py-1.5 tabular">
+                    <div className="mt-1 text-xs text-[#154FA6] bg-[#EFF6FF] rounded-lg px-2.5 py-1.5 tabular">
                       Modal baru:{' '}
                       <strong>
                         {rp(
@@ -917,7 +917,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   value={movRef}
                   onChange={(e) => setMovRef(e.target.value)}
                   placeholder="SJ-001"
-                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                 />
               </div>
             </div>
@@ -925,7 +925,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setStockTarget(null)}
-                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+                className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
               </button>
@@ -933,7 +933,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleSaveStock}
-                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 {saving ? 'Menyimpan...' : 'Simpan'}
               </button>
@@ -947,7 +947,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[400px] p-5">
             <h2 className="text-[16px] font-bold mb-1">Kelola Kategori Barang</h2>
-            <p className="text-[12px] text-[#8892A2] mb-3">
+            <p className="text-[12px] text-[#5B6472] mb-3">
               Tambah kategori baru (mis. Meja Rias, Nakas, Karpet).
             </p>
             {formErr && (
@@ -961,7 +961,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder="Nama kategori baru..."
-                className="flex-1 px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                className="flex-1 px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
               />
               <button
                 type="button"
@@ -984,7 +984,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     setSaving(false)
                   }
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 Tambah
               </button>
@@ -999,7 +999,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         type="text"
                         value={editingCatName}
                         onChange={(e) => setEditingCatName(e.target.value)}
-                        className="flex-1 px-2 py-1 border border-[#D5DCE6] rounded text-[12.5px]"
+                        className="flex-1 px-2 py-1 border border-[#8A94A6] rounded text-[12.5px]"
                       />
                       <button
                         type="button"
@@ -1021,7 +1021,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingCatId(null)}
-                        className="p-1 rounded text-[#8892A2] hover:bg-[#F8FAFC] cursor-pointer"
+                        className="p-1 rounded text-[#5B6472] hover:bg-[#F8FAFC] cursor-pointer"
                         title="Batal"
                       >
                         <X size={14} />
@@ -1031,7 +1031,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     <>
                       <span>
                         {c.name}{' '}
-                        <span className="text-[11.5px] text-[#8892A2]">({c.product_count} barang)</span>
+                        <span className="text-xs text-[#5B6472]">({c.product_count} barang)</span>
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <button
@@ -1040,7 +1040,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             setEditingCatId(c.id)
                             setEditingCatName(c.name)
                           }}
-                          className="p-1 rounded text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
+                          className="p-1 rounded text-[#5B6472] hover:text-[#2584E8] cursor-pointer"
                           title="Ubah nama kategori"
                         >
                           <Pencil size={13} />
@@ -1054,7 +1054,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               : 'Hapus kategori'
                           }
                           onClick={() => setDelCatTarget(c)}
-                          className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                          className="p-1 rounded text-[#5B6472] hover:text-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1069,7 +1069,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCatModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Tutup
               </button>
@@ -1085,28 +1085,28 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 className="text-[17px] font-bold m-0">Kartu Stok — {historyTarget.code}</h2>
-                <p className="text-[12px] text-[#8892A2] m-0">
+                <p className="text-[12px] text-[#5B6472] m-0">
                   {historyTarget.product_name} ({historyTarget.variant_name}) · Stok saat ini: {historyTarget.current_stock}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setHistoryTarget(null)}
-                className="px-3 py-1 rounded-lg border border-[#D5DCE6] text-[12px] cursor-pointer"
+                className="px-3 py-1 rounded-lg border border-[#8A94A6] text-[12px] cursor-pointer"
               >
                 Tutup
               </button>
             </div>
             <div className="overflow-y-auto flex-1 border border-[#E8ECF2] rounded-xl">
               {historyLoading ? (
-                <div className="p-6 text-center text-[13px] text-[#8892A2]">Memuat riwayat...</div>
+                <div className="p-6 text-center text-[13px] text-[#5B6472]">Memuat riwayat...</div>
               ) : historyRows.length === 0 ? (
-                <div className="p-6 text-center text-[13px] text-[#8892A2]">Belum ada mutasi stok.</div>
+                <div className="p-6 text-center text-[13px] text-[#5B6472]">Belum ada mutasi stok.</div>
               ) : (
                 <>
                   <table className="hidden md:table w-full text-left border-collapse text-[12.5px]">
                     <thead>
-                      <tr className="border-b border-[#E8ECF2] bg-[#F8FAFC] text-[11px] text-[#8892A2]">
+                      <tr className="border-b border-[#E8ECF2] bg-[#F8FAFC] text-xs text-[#5B6472]">
                         <th className="py-2 px-3">Waktu</th>
                         <th className="py-2 px-2">Tipe</th>
                         <th className="py-2 px-2 text-right">Qty</th>
@@ -1123,7 +1123,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                           </td>
                           <td className="py-2 px-2">
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                              className={`px-1.5 py-0.5 rounded text-xs font-semibold ${
                                 m.type === 'in' || m.type === 'initial'
                                   ? 'bg-[#ECFDF3] text-[#16A34A]'
                                   : m.type === 'return'
@@ -1151,7 +1151,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                           <td className="py-2 px-2 text-[#4B5563]">
                             {[m.reference, m.notes].filter(Boolean).join(' · ') || '-'}
                           </td>
-                          <td className="py-2 px-3 text-[#8892A2]">{m.created_by || '-'}</td>
+                          <td className="py-2 px-3 text-[#5B6472]">{m.created_by || '-'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1162,7 +1162,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       <div key={m.id} className="p-3 space-y-1 text-[12.5px]">
                         <div className="flex items-center justify-between">
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                            className={`px-1.5 py-0.5 rounded text-xs font-semibold ${
                               m.type === 'in' || m.type === 'initial'
                                 ? 'bg-[#ECFDF3] text-[#16A34A]'
                                 : 'bg-[#FEF2F2] text-[#DC2626]'
@@ -1175,10 +1175,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             {isOwner && m.unit_cost > 0 ? ` · ${rp(m.unit_cost)}` : ''}
                           </span>
                         </div>
-                        <div className="text-[11.5px] text-[#4B5563]">
+                        <div className="text-xs text-[#4B5563]">
                           {[m.reference, m.notes].filter(Boolean).join(' · ') || '-'}
                         </div>
-                        <div className="text-[11px] text-[#8892A2] tabular">
+                        <div className="text-xs text-[#5B6472] tabular">
                           {m.created_at.slice(0, 16).replace('T', ' ')} · {m.created_by || '-'}
                         </div>
                       </div>

@@ -126,7 +126,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
             {t.finance_title}
           </h1>
-          <p className="text-[12.5px] text-[#8892A2] m-0 mt-0.5">
+          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
             {t.finance_subtitle}
           </p>
         </div>
@@ -142,7 +142,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-[11.5px] font-semibold text-[#8892A2]">
+                <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
                   <th className="py-2.5 px-3">Nota</th>
                   <th className="py-2.5 px-3">Pelanggan</th>
                   <th className="py-2.5 px-3 text-right">Total</th>
@@ -153,7 +153,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <tbody>
                 {receivables.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[#8892A2]">
+                    <td colSpan={5} className="py-8 text-center text-[#5B6472]">
                       Tidak ada piutang yang belum lunas.
                     </td>
                   </tr>
@@ -163,7 +163,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       <td className="py-2.5 px-3 tabular font-medium">{r.invoice_no}</td>
                       <td className="py-2.5 px-3">
                         <div>{r.customer_name}</div>
-                        <div className="text-[11px] text-[#8892A2]">{r.sale_date}</div>
+                        <div className="text-xs text-[#5B6472]">{r.sale_date}</div>
                       </td>
                       <td className="py-2.5 px-3 text-right tabular">{rp(r.total_amount)}</td>
                       <td className="py-2.5 px-3 text-right tabular font-semibold text-[#DC2626]">
@@ -173,7 +173,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openSettle(r)}
-                          className="px-2.5 py-1 rounded-lg border border-[#D5DCE6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
                         >
                           Pelunasan
                         </button>
@@ -188,7 +188,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           {/* Mobile List Card View */}
           <div className="md:hidden space-y-2.5">
             {receivables.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#8892A2]">
+              <div className="py-6 text-center text-[13px] text-[#5B6472]">
                 Tidak ada piutang yang belum lunas.
               </div>
             ) : (
@@ -200,20 +200,20 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[13px] font-bold text-[#111827]">{r.customer_name}</div>
-                      <div className="text-[11px] text-[#8892A2] tabular">
+                      <div className="text-xs text-[#5B6472] tabular">
                         {r.invoice_no} · {r.sale_date}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openSettle(r)}
-                      className="px-3 py-1 rounded-lg border border-[#D5DCE6] bg-white text-[12px] font-semibold text-[#2584E8] cursor-pointer"
+                      className="px-3 py-1 rounded-lg border border-[#8A94A6] bg-white text-[12px] font-semibold text-[#2584E8] cursor-pointer"
                     >
                       Pelunasan
                     </button>
                   </div>
                   <div className="flex items-center justify-between text-[12px] pt-1 border-t border-[#E8ECF2]">
-                    <span className="text-[#8892A2] tabular">Total: {rp(r.total_amount)}</span>
+                    <span className="text-[#5B6472] tabular">Total: {rp(r.total_amount)}</span>
                     <span className="font-bold tabular text-[#DC2626]">
                       Sisa: {rp(r.remaining)}
                     </span>
@@ -239,7 +239,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 type="date"
                 value={expDate}
                 onChange={(e) => setExpDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] tabular"
+                className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] tabular"
               />
             </div>
             <div>
@@ -253,7 +253,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       setEditingCatId(null)
                       setCatModalOpen(true)
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2584E8] hover:underline bg-transparent border-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2584E8] hover:underline bg-transparent border-0 cursor-pointer"
                   >
                     <Tags size={11} />
                     Kelola Kategori
@@ -263,7 +263,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <select
                 value={expCat}
                 onChange={(e) => setExpCat(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] bg-white"
+                className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] bg-white"
               >
                 {expenseCategories.length === 0 ? (
                   <option value="Operasional">Operasional</option>
@@ -284,7 +284,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               value={expDesc}
               onChange={(e) => setExpDesc(e.target.value)}
               placeholder="Bensin armada kirim + uang kuli"
-              className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+              className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5 mb-3">
@@ -295,7 +295,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 min={0}
                 value={expAmt}
                 onChange={(e) => setExpAmt(Number(e.target.value))}
-                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
               />
             </div>
             <div>
@@ -303,7 +303,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <select
                 value={expMethod}
                 onChange={(e) => setExpMethod(e.target.value as 'cash' | 'transfer')}
-                className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
               >
                 <option value="cash">Cash / Tunai</option>
                 <option value="transfer">Transfer Bank</option>
@@ -314,18 +314,18 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             type="button"
             disabled={saving}
             onClick={handleAddExpense}
-            className="w-full py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[13px] font-semibold mb-4 cursor-pointer"
+            className="w-full py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold mb-4 cursor-pointer"
           >
             {saving ? 'Menyimpan...' : 'Simpan Pengeluaran'}
           </button>
 
           <div className="border-t border-[#E8ECF2] pt-3">
-            <div className="text-[12px] font-semibold text-[#8892A2] mb-2">
+            <div className="text-[12px] font-semibold text-[#5B6472] mb-2">
               Riwayat Pengeluaran Terbaru
             </div>
             <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
               {expenses.length === 0 ? (
-                <div className="text-[12.5px] text-[#8892A2]">Belum ada pengeluaran.</div>
+                <div className="text-[12.5px] text-[#5B6472]">Belum ada pengeluaran.</div>
               ) : (
                 expenses.map((ex) => (
                   <div
@@ -334,7 +334,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   >
                     <div>
                       <div className="text-[12.5px] font-semibold">{ex.description}</div>
-                      <div className="text-[11px] text-[#8892A2]">
+                      <div className="text-xs text-[#5B6472]">
                         {ex.category} · {ex.payment_method.toUpperCase()} · {ex.expense_date}
                       </div>
                     </div>
@@ -344,7 +344,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setDelExpTarget(ex)}
-                          className="text-[11px] text-[#8892A2] hover:text-[#DC2626] bg-transparent border-0 cursor-pointer"
+                          className="text-xs text-[#5B6472] hover:text-[#DC2626] bg-transparent border-0 cursor-pointer"
                         >
                           Hapus
                         </button>
@@ -365,7 +365,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             <h3 className="text-[15px] font-bold mb-1">
               Pelunasan · {settleTarget.invoice_no}
             </h3>
-            <p className="text-[12px] text-[#8892A2] mb-3">
+            <p className="text-[12px] text-[#5B6472] mb-3">
               {settleTarget.customer_name} · Sisa piutang {rp(settleTarget.remaining)}
             </p>
             {err && (
@@ -380,7 +380,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   type="date"
                   value={settleDate}
                   onChange={(e) => setSettleDate(e.target.value)}
-                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                 />
               </div>
               <div>
@@ -388,7 +388,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 <select
                   value={settleMethod}
                   onChange={(e) => setSettleMethod(e.target.value as 'cash' | 'transfer' | 'qris')}
-                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
                 >
                   <option value="transfer">Transfer Bank</option>
                   <option value="cash">Cash / Tunai</option>
@@ -402,7 +402,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   min={1}
                   value={settleAmt}
                   onChange={(e) => setSettleAmt(Number(e.target.value))}
-                  className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] tabular"
+                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                 />
               </div>
             </div>
@@ -410,7 +410,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSettleTarget(null)}
-                className="px-3.5 py-2 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+                className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
               </button>
@@ -418,7 +418,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleSettle}
-                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 {saving ? 'Menyimpan...' : 'Simpan Pelunasan'}
               </button>
@@ -432,7 +432,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5">
             <h3 className="text-[16px] font-bold m-0 mb-1">Kategori Pengeluaran</h3>
-            <p className="text-[12px] text-[#8892A2] mb-3">
+            <p className="text-[12px] text-[#5B6472] mb-3">
               Hapus bersifat soft delete: kategori hilang dari pilihan baru, histori pengeluaran lama tetap aman.
             </p>
 
@@ -457,11 +457,11 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder="Nama kategori pengeluaran..."
-                className="flex-1 px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                className="flex-1 px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
               />
               <button
                 type="submit"
-                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 Tambah
               </button>
@@ -476,7 +476,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         type="text"
                         value={editingCatName}
                         onChange={(e) => setEditingCatName(e.target.value)}
-                        className="flex-1 px-2 py-1 border border-[#D5DCE6] rounded text-[12.5px]"
+                        className="flex-1 px-2 py-1 border border-[#8A94A6] rounded text-[12.5px]"
                       />
                       <button
                         type="button"
@@ -498,7 +498,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingCatId(null)}
-                        className="p-1 rounded text-[#8892A2] hover:bg-[#F8FAFC] cursor-pointer"
+                        className="p-1 rounded text-[#5B6472] hover:bg-[#F8FAFC] cursor-pointer"
                         title="Batal"
                       >
                         <X size={14} />
@@ -514,7 +514,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             setEditingCatId(c.id)
                             setEditingCatName(c.name)
                           }}
-                          className="p-1 rounded text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
+                          className="p-1 rounded text-[#5B6472] hover:text-[#2584E8] cursor-pointer"
                           title="Ubah nama kategori"
                         >
                           <Pencil size={13} />
@@ -522,7 +522,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setDelExpCatTarget(c)}
-                          className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
+                          className="p-1 rounded text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
                           title="Soft delete kategori"
                         >
                           <Trash2 size={13} />
@@ -538,7 +538,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCatModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] text-[12.5px] font-medium cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Tutup
               </button>

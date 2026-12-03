@@ -141,3 +141,11 @@
 - [x] **Badge Status Stok di Tabel Desktop Barang**: Tambahkan badge `Aman` / `Menipis` / `Habis` di kolom `Akhir`.
 - [x] **Pencatatan Retur di `stock_movements`**: Retur dicatat sebagai tipe `return` (mengurangi `Keluar`, bukan menambah `Masuk`).
 - [x] Verifikasi Playwright E2E (termasuk layout 1-kolom modal Tambah Barang pada `390×844`), build, deploy, dan push ke GitHub.
+
+---
+
+## Tahap 12 — Perbaikan Aksesibilitas WCAG, Kontras & Standar RYUX *(Selesai)*
+- [x] **Format Rupiah (`RX-CD-02`)**: Ubah `rp()` di `web/src/api.ts` menjadi `Rp1.250.000` (tanpa spasi).
+- [x] **Kontras WCAG (`RX-A11Y-01`) & Reduced Motion (`RX-A11Y-08`)**: Gelapkan teks muted (`#8892A2` → `#5B6472`, rasio 5.8:1), border input (`#D5DCE6` → `#8A94A6`, rasio >3:1), serta gradasi biru primer (`#1E63C6` → `#154FA6`, rasio >5.6:1), plus aturan `prefers-reduced-motion` di `index.css`.
+- [x] **Tipografi Minimal `12px` (`RX-A11Y-02`)**: Tingkatkan teks `10px–11.5px` menjadi `text-xs` (`12px`) di seluruh komponen.
+- [x] Verifikasi ulang `ryux scan src` (**0 fail**), `ryux scan http://127.0.0.1:8080` (**0 fail, 2 warn**), `npm run test:e2e` (**11/11 PASS**), build & deploy.

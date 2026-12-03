@@ -16,3 +16,9 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}

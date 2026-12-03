@@ -155,7 +155,7 @@ export interface CreateExpensePayload {
   payment_method: string
 }
 
-export const rp = (n: number) => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID')
+export const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID')
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {

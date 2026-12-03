@@ -249,12 +249,12 @@ export default function App() {
       <header className="bg-white border-b border-[#E8ECF2] sticky top-0 z-30 print:hidden">
         <div className="max-w-[1320px] mx-auto px-4 md:px-5 h-[62px] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-[30px] h-[30px] shrink-0 rounded-full bg-gradient-to-br from-[#4DA3FF] to-[#1D7AFC] text-white grid place-items-center text-[14px] font-bold">
+            <span className="w-[30px] h-[30px] shrink-0 rounded-full bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white grid place-items-center text-[14px] font-bold">
               F
             </span>
             <span className="font-bold text-[16px] tracking-tight hidden sm:inline">FurniStock</span>
-            <span className="text-[#D5DCE6] hidden sm:inline">/</span>
-            <span className="text-[13px] sm:text-[14px] font-semibold text-[#1B6EC8] truncate">
+            <span className="text-[#8A94A6] hidden sm:inline">/</span>
+            <span className="text-[13px] sm:text-[14px] font-semibold text-[#154FA6] truncate">
               {pageTitle}
             </span>
           </div>
@@ -264,16 +264,16 @@ export default function App() {
               type="button"
               onClick={toggleLang}
               title={lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
-              className="px-2.5 h-9 rounded-full border border-[#E8ECF2] bg-white text-[11px] font-bold text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
+              className="px-2.5 h-9 rounded-full border border-[#E8ECF2] bg-white text-xs font-bold text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
             >
               {lang.toUpperCase()}
             </button>
             <div className="flex items-center gap-2.5 px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E8ECF2]">
-              <span className="w-7 h-7 rounded-full bg-[#1E293B] text-white grid place-items-center text-[11px] font-bold">
+              <span className="w-7 h-7 rounded-full bg-[#1E293B] text-white grid place-items-center text-xs font-bold">
                 {user.display_name.slice(0, 2).toUpperCase()}
               </span>
               <div className="leading-tight hidden sm:block">
-                <span className="block text-[10px] text-[#8892A2] uppercase">{user.role}</span>
+                <span className="block text-xs text-[#5B6472] uppercase">{user.role}</span>
                 <span className="text-[12px] font-semibold">{user.display_name}</span>
               </div>
             </div>
@@ -285,7 +285,7 @@ export default function App() {
                 setPwOpen(true)
               }}
               title={t.change_password}
-              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
+              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#5B6472] hover:text-[#2584E8] cursor-pointer"
             >
               <KeyRound size={15} />
             </button>
@@ -293,7 +293,7 @@ export default function App() {
               type="button"
               onClick={handleLogout}
               title={t.logout}
-              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
+              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
             >
               <LogOut size={15} />
             </button>
@@ -310,7 +310,7 @@ export default function App() {
             title="Ringkasan Toko"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'dashboard'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                ? 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
                 : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
@@ -323,7 +323,7 @@ export default function App() {
             title="Data Barang & Stok"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'items'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                ? 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
                 : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
@@ -336,7 +336,7 @@ export default function App() {
             title="Penjualan Harian"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'sales'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                ? 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
                 : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
@@ -349,7 +349,7 @@ export default function App() {
             title="Piutang & Pengeluaran"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'finance'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                ? 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
                 : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
@@ -362,7 +362,7 @@ export default function App() {
             title="Laporan & Excel"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'reports'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                ? 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
                 : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
@@ -376,7 +376,7 @@ export default function App() {
               title="Manajemen Staf"
               className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
                 tab === 'users'
-                  ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                  ? 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
                   : 'text-[#4B5563] hover:bg-[#F8FAFC]'
               }`}
             >
@@ -464,7 +464,7 @@ export default function App() {
                     placeholder="Nama Lengkap"
                     value={newStaff.display_name}
                     onChange={(e) => setNewStaff({ ...newStaff, display_name: e.target.value })}
-                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    className="px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                   />
                   <input
                     type="text"
@@ -472,7 +472,7 @@ export default function App() {
                     placeholder="Username"
                     value={newStaff.username}
                     onChange={(e) => setNewStaff({ ...newStaff, username: e.target.value })}
-                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    className="px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                   />
                   <input
                     type="password"
@@ -480,19 +480,19 @@ export default function App() {
                     placeholder="Password"
                     value={newStaff.password}
                     onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
-                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                    className="px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
                   />
                   <select
                     value={newStaff.role}
                     onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value })}
-                    className="px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] bg-white"
+                    className="px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
                   >
                     <option value="staff">Staff / Kasir</option>
                     <option value="owner">Owner</option>
                   </select>
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[13px] font-semibold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold cursor-pointer"
                   >
                     + Tambah Staf
                   </button>
@@ -500,7 +500,7 @@ export default function App() {
 
                 <table className="hidden md:table w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="border-b border-[#E8ECF2] text-[11.5px] text-[#8892A2]">
+                    <tr className="border-b border-[#E8ECF2] text-xs text-[#5B6472]">
                       <th className="py-2">Nama</th>
                       <th className="py-2">Username</th>
                       <th className="py-2">Role</th>
@@ -512,7 +512,7 @@ export default function App() {
                       <tr key={s.id} className="border-b border-[#E8ECF2]">
                         <td className="py-2.5 font-medium">{s.display_name}</td>
                         <td className="py-2.5">{s.username}</td>
-                        <td className="py-2.5 uppercase text-[11.5px] font-semibold">{s.role}</td>
+                        <td className="py-2.5 uppercase text-xs font-semibold">{s.role}</td>
                         <td className="py-2.5 text-right">
                           {s.id !== user.id && (
                             <button
@@ -537,7 +537,7 @@ export default function App() {
                     >
                       <div>
                         <div className="text-[13px] font-bold text-[#111827]">{s.display_name}</div>
-                        <div className="text-[11.5px] text-[#8892A2]">
+                        <div className="text-xs text-[#5B6472]">
                           @{s.username} · <span className="uppercase font-semibold">{s.role}</span>
                         </div>
                       </div>
@@ -570,8 +570,8 @@ export default function App() {
         <button
           type="button"
           onClick={() => setTab('dashboard')}
-          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
-            tab === 'dashboard' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
+            tab === 'dashboard' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
         >
           <LayoutDashboard size={16} />
@@ -580,8 +580,8 @@ export default function App() {
         <button
           type="button"
           onClick={() => setTab('items')}
-          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
-            tab === 'items' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
+            tab === 'items' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
         >
           <Package size={16} />
@@ -590,8 +590,8 @@ export default function App() {
         <button
           type="button"
           onClick={() => setTab('sales')}
-          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
-            tab === 'sales' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
+            tab === 'sales' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
         >
           <ShoppingBag size={16} />
@@ -600,8 +600,8 @@ export default function App() {
         <button
           type="button"
           onClick={() => setTab('finance')}
-          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
-            tab === 'finance' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
+            tab === 'finance' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
         >
           <CreditCard size={16} />
@@ -610,8 +610,8 @@ export default function App() {
         <button
           type="button"
           onClick={() => setTab('reports')}
-          className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
-            tab === 'reports' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+          className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
+            tab === 'reports' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
         >
           <BarChart3 size={16} />
@@ -621,8 +621,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => setTab('users')}
-            className={`py-2 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${
-              tab === 'users' ? 'text-[#2584E8] font-bold' : 'text-[#8892A2]'
+            className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
+              tab === 'users' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
             }`}
           >
             <Users size={16} />
@@ -654,7 +654,7 @@ export default function App() {
                 required
                 value={oldPw}
                 onChange={(e) => setOldPw(e.target.value)}
-                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
               />
             </div>
             <div>
@@ -665,20 +665,20 @@ export default function App() {
                 minLength={4}
                 value={newPw}
                 onChange={(e) => setNewPw(e.target.value)}
-                className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setPwOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] text-[12.5px] cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl border border-[#8A94A6] text-[12.5px] cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 Simpan
               </button>

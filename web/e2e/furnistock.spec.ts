@@ -74,11 +74,11 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     const stockModal = page.locator('div.fixed', { hasText: 'Stok Masuk' })
     await stockModal.locator('input[type="number"]').nth(0).fill('2')
     await stockModal.locator('input[type="number"]').nth(1).fill('2000000')
-    await expect(stockModal.getByText('Rp 1.500.000')).toBeVisible()
+    await expect(stockModal.getByText('Rp1.500.000')).toBeVisible()
     await stockModal.getByPlaceholder('SJ-001').fill('SJ-E2E-01')
     await stockModal.getByRole('button', { name: 'Simpan' }).click()
 
-    await expect(row).toContainText('Rp 1.500.000')
+    await expect(row).toContainText('Rp1.500.000')
 
     // Cek Kartu Stok (Riwayat)
     await row.getByRole('button', { name: 'Riwayat' }).click()

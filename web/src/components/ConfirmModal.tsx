@@ -32,7 +32,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="px-3.5 py-1.5 rounded-xl border border-[#D5DCE6] bg-white text-[12.5px] font-medium cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] font-medium cursor-pointer"
           >
             Batal
           </button>
@@ -43,7 +43,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             className={`px-4 py-1.5 rounded-xl text-white text-[12.5px] font-semibold cursor-pointer ${
               danger
                 ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
-                : 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8]'
+                : 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6]'
             }`}
           >
             {loading ? 'Memproses...' : confirmLabel}
