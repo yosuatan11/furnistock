@@ -118,22 +118,25 @@ func (s *SQLiteStore) DeleteVariant(ctx context.Context, variantID int64) error 
 
 	var productID int64
 	var curStock int
-	err = tx.QueryRowContext(ctx, `SELECT product_id, current_stock FROM product_variants WHERE id = ?`, variantID).Scan(&productID, &curStock)
+	err = tx.QueryRowContext(ctx, `SELECT product_id, current_stock FROM product_variants WHERE id = ? AND deleted_at IS NULL`, variantID).Scan(&productID, &curStock)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if curStock > 0 {
-		return ErrVariantInUse
-	}
 	var saleCount int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sale_items WHERE variant_id = ?`, variantID).Scan(&saleCount); err != nil {
 		return err
 	}
-	if saleCount > 0 {
-		return ErrVariantInUse
+
+	// If variant has sales history or remaining stock, soft-delete (archive) so audit & invoices stay intact.
+	if saleCount > 0 || curStock > 0 {
+		nowStr := time.Now().Format(time.RFC3339)
+		if _, err := tx.ExecContext(ctx, `UPDATE product_variants SET deleted_at = ? WHERE id = ?`, nowStr, variantID); err != nil {
+			return err
+		}
+		return tx.Commit()
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM stock_movements WHERE variant_id = ?`, variantID); err != nil {
@@ -190,6 +193,7 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 		       v.current_stock, v.created_at
 		FROM product_variants v
 		JOIN products p ON p.id = v.product_id
+		WHERE v.deleted_at IS NULL
 		ORDER BY v.id ASC
 	`)
 	if err != nil {
@@ -210,7 +214,17 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 			products[idx].Variants = append(products[idx].Variants, v)
 		}
 	}
-	return products, vRows.Err()
+	if err := vRows.Err(); err != nil {
+		return nil, err
+	}
+
+	active := make([]Product, 0, len(products))
+	for _, p := range products {
+		if len(p.Variants) > 0 {
+			active = append(active, p)
+		}
+	}
+	return active, nil
 }
 
 func (s *SQLiteStore) CreateProduct(ctx context.Context, in CreateProductInput) (Product, error) {

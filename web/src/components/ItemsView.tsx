@@ -172,8 +172,8 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         })
         onToast(`Barang ${formName} ditambahkan`)
       }
-      setAddOpen(false)
       await onRefresh()
+      setAddOpen(false)
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal menyimpan')
     } finally {
@@ -198,9 +198,9 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         cost_price: formCost,
         default_sell_price: formSell,
       })
+      await onRefresh()
       onToast(`Data ${editTarget.code} diperbarui`)
       setEditTarget(null)
-      await onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal memperbarui')
     } finally {
@@ -225,13 +225,13 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         reference: movRef,
         notes: movNotes,
       })
+      await onRefresh()
       onToast(
         stockTarget.type === 'in'
           ? `Stok masuk +${movQty} (${stockTarget.v.code})`
           : `Stok keluar -${movQty} (${stockTarget.v.code})`
       )
       setStockTarget(null)
-      await onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal mencatat stok')
     } finally {
@@ -571,7 +571,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* Modal Tambah Barang / Jenis */}
       {addOpen && (
         <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5">
+          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5 max-h-[90vh] overflow-y-auto">
             <h2 className="text-[16px] font-bold mb-1">
               {addParent ? `Tambah Jenis — ${addParent.name}` : 'Tambah Barang Baru'}
             </h2>
@@ -592,7 +592,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       type="text"
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
-                      placeholder="Springbed Comforta Super"
+                      placeholder="Contoh: Kursi Kayu Jati"
                       className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
                     />
                   </div>
@@ -617,7 +617,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         type="text"
                         value={formBrand}
                         onChange={(e) => setFormBrand(e.target.value)}
-                        placeholder="Comforta"
+                        placeholder="Contoh: Jati"
                         className="w-full px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
                       />
                     </div>
@@ -637,7 +637,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 </>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
                     Kode Barang <span className="text-[#DC2626]">*</span>
@@ -646,7 +646,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     type="text"
                     value={formCode}
                     onChange={(e) => setFormCode(e.target.value)}
-                    placeholder="SPR-CMF-200"
+                    placeholder="Contoh: KRS-JAT-01"
                     className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px] uppercase"
                   />
                 </div>
@@ -658,13 +658,13 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     type="text"
                     value={formVName}
                     onChange={(e) => setFormVName(e.target.value)}
-                    placeholder="200×200 / Standard"
+                    placeholder="Contoh: Standard / 200×200"
                     className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Modal (Rp)</label>
                   <input
@@ -739,7 +739,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Jenis / Varian</label>
                   <input
@@ -759,7 +759,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {isOwner && (
                   <div>
                     <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Harga Modal</label>
@@ -1165,7 +1165,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         title="Hapus Barang?"
         message={
           delVariantTarget
-            ? `Varian ${delVariantTarget.code} (${delVariantTarget.product_name}) akan dihapus permanen. Hanya bisa dihapus jika stok 0 dan belum pernah terjual.`
+            ? `Varian ${delVariantTarget.code} (${delVariantTarget.product_name}) akan dihapus/diarsipkan dari daftar barang. Jika sudah pernah terjual, histori nota & laporan tetap aman.`
             : ''
         }
         confirmLabel="Ya, Hapus"

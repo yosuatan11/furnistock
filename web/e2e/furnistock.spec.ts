@@ -56,8 +56,8 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
 
     await page.getByRole('button', { name: 'Tambah Barang' }).click()
     const modal = page.locator('div.fixed', { hasText: 'Tambah Barang Baru' })
-    await modal.getByPlaceholder('Springbed Comforta Super').fill('Meja Rias E2E')
-    await modal.getByPlaceholder('SPR-CMF-200').fill('MJR-E2E-01')
+    await modal.getByPlaceholder('Contoh: Kursi Kayu Jati').fill('Meja Rias E2E')
+    await modal.getByPlaceholder('Contoh: KRS-JAT-01').fill('MJR-E2E-01')
     const numInputs = modal.locator('input[type="number"]')
     await numInputs.nth(0).fill('1000000') // Harga Modal
     await numInputs.nth(1).fill('1500000') // Harga Jual

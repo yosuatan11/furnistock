@@ -205,81 +205,87 @@ export default function App() {
         </div>
       </header>
 
-      {/* Shell Body: Floating Slim Icon Rail + Content */}
+      {/* Shell Body: Labeled Sidebar + Content */}
       <div className="max-w-[1320px] mx-auto px-4 md:px-5 py-5 pb-24 flex gap-4 items-start">
-        <aside className="hidden md:flex w-[54px] shrink-0 bg-white border border-[#E8ECF2] rounded-full py-2.5 flex-col items-center gap-2 shadow-[0_2px_12px_rgba(17,24,39,0.035)] sticky top-[82px]">
+        <aside className="hidden md:flex w-[164px] shrink-0 bg-white border border-[#E8ECF2] rounded-2xl p-2 flex-col gap-1 shadow-[0_2px_12px_rgba(17,24,39,0.035)] sticky top-[82px]">
           <button
             type="button"
             onClick={() => setTab('dashboard')}
             title="Ringkasan Toko"
-            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+            className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'dashboard'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.28)]'
-                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
             <LayoutDashboard size={16} />
+            <span>{t.nav_dashboard}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('items')}
             title="Data Barang & Stok"
-            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+            className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'items'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.28)]'
-                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
             <Package size={16} />
+            <span>{t.nav_items}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('sales')}
             title="Penjualan Harian"
-            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+            className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'sales'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
-                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
             <ShoppingBag size={16} />
+            <span>{t.nav_sales}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('finance')}
             title="Piutang & Pengeluaran"
-            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+            className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'finance'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
-                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
             <CreditCard size={16} />
+            <span>{t.nav_finance}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('reports')}
             title="Laporan & Excel"
-            className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+            className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'reports'
-                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
-                : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+                ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                : 'text-[#4B5563] hover:bg-[#F8FAFC]'
             }`}
           >
             <BarChart3 size={16} />
+            <span>{t.nav_reports}</span>
           </button>
           {isOwner && (
             <button
               type="button"
               onClick={() => setTab('users')}
               title="Manajemen Staf"
-              className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
+              className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
                 tab === 'users'
-                  ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
-                  : 'text-[#8892A2] hover:bg-[#F8FAFC]'
+                  ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white shadow-[0_4px_10px_rgba(37,132,232,0.22)]'
+                  : 'text-[#4B5563] hover:bg-[#F8FAFC]'
               }`}
             >
               <Users size={16} />
+              <span>{t.nav_users}</span>
             </button>
           )}
         </aside>

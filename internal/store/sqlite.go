@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -176,7 +177,16 @@ CREATE TABLE IF NOT EXISTS expense_categories (
 );
 `
 	_, err := s.db.Exec(schema)
-	return err
+	if err != nil {
+		return err
+	}
+	// Safe additive migration for soft-deleting/archiving variants
+	if _, err := s.db.Exec(`ALTER TABLE product_variants ADD COLUMN deleted_at TEXT`); err != nil {
+		if !strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLiteStore) seedIfEmpty() error {

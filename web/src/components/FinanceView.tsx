@@ -75,9 +75,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         amount: settleAmt,
         notes: 'Pelunasan piutang',
       })
+      await onRefresh()
       onToast(`Pelunasan ${settleTarget.invoice_no} dicatat`)
       setSettleTarget(null)
-      await onRefresh()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Gagal menyimpan pelunasan')
     } finally {

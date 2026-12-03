@@ -120,3 +120,13 @@
 - [x] **Loading State Dashboard**: Tampilkan `...` saat memuat data awal (bukan angka `Rp 0`).
 - [x] **Audit & Fix Mobile Horizontal Overflow**: Verifikasi otomatis di Playwright `TC-11` (`scrollWidth <= innerWidth` di semua 6 menu pada `390×844`).
 - [x] **Keuntungan di Baris Baru (Line Baru)**: Nominal laba (`Laba: +Rp ...`) di baris terpisah pada card penjualan harian mobile (`SalesView.tsx`).
+
+---
+
+## Tahap 10 — Polish Hasil Verifikasi Ulang QA *(Selesai)*
+- [x] **Refresh Instan sebelum Modal Tutup**: `await onRefresh()` dijalankan sebelum `setOpen(false)` / `setTarget(null)` di `ItemsView`, `SalesView`, `FinanceView`, dan `App.tsx`, sehingga daftar langsung berubah begitu modal tertutup.
+- [x] **Arsip / Soft Delete Barang (`deleted_at` pada `product_variants`)**: Jika varian belum pernah terjual & stok 0 → hapus permanen; jika sudah pernah terjual atau masih ada stok → di-**Arsipkan (soft delete)** agar hilang dari daftar barang & kasir, sementara histori nota & laporan tetap utuh.
+- [x] **Sidebar Desktop Berlabel Teks**: Sidebar kiri desktop (`w-[164px]`) menampilkan ikon + teks (`Ringkas`, `Barang`, `Jual`, `Piutang`, `Laporan`, `Staf`).
+- [x] **Form Tambah/Edit Barang 1 Kolom di HP + Placeholder Contoh**: Grid modal diubah ke `grid-cols-1 sm:grid-cols-...`, dan placeholder diganti contoh yang jelas (`Contoh: Kursi Kayu Jati`, `Contoh: KRS-JAT-01`).
+- [x] **Skeleton Loader di Dashboard**: Placeholder `...` diganti animasi skeleton `animate-pulse` saat memuat data awal.
+- [x] **Bersihkan Data TEST QA** (`TEST-001`, `TEST-RET-01`, `INV-1203-1086`, `INV-1203-7705`, `INV-1203-6940`) dari database produksi `furnistock.db`.
