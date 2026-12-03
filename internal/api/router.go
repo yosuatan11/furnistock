@@ -57,6 +57,8 @@ func NewRouter(s store.Store) http.Handler {
 			r.Post("/variants", h.createVariant)
 			r.Put("/variants/{id}", h.updateVariant)
 			r.Delete("/variants/{id}", h.deleteVariant)
+			r.Get("/variants/archived", h.listArchivedVariants)
+			r.Post("/variants/{id}/restore", h.restoreVariant)
 			r.Get("/variants/{id}/movements", h.listStockMovements)
 			r.Post("/stock-movements", h.recordStockMovement)
 

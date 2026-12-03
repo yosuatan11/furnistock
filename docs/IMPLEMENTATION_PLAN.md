@@ -149,3 +149,13 @@
 - [x] **Kontras WCAG (`RX-A11Y-01`) & Reduced Motion (`RX-A11Y-08`)**: Gelapkan teks muted (`#8892A2` → `#5B6472`, rasio 5.8:1), border input (`#D5DCE6` → `#8A94A6`, rasio >3:1), serta gradasi biru primer (`#1E63C6` → `#154FA6`, rasio >5.6:1), plus aturan `prefers-reduced-motion` di `index.css`.
 - [x] **Tipografi Minimal `12px` (`RX-A11Y-02`)**: Tingkatkan teks `10px–11.5px` menjadi `text-xs` (`12px`) di seluruh komponen.
 - [x] Verifikasi ulang `ryux scan src` (**0 fail**), `ryux scan http://127.0.0.1:8080` (**0 fail, 2 warn**), `npm run test:e2e` (**11/11 PASS**), build & deploy.
+
+---
+
+## Tahap 13 — Zona Waktu WIB, Tab Arsip & Pulihkan Barang, Toast & Laporan Mobile *(Rencana / Diskusi)*
+- [ ] **Fix Tanggal Default ke WIB (`Asia/Jakarta`)**: Ganti `new Date().toISOString().slice(0, 10)` (UTC) dengan `new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })` di `SalesView`, `FinanceView`, `DashboardView`, dan `ReportsView` (agar transaksi dini hari 00:00–06:59 WIB tetap bertanggal hari WIB yang benar).
+- [ ] **Tab Arsip & Pulihkan Barang** (`GET /api/variants/archived`, `POST /api/variants/{id}/restore` khusus Owner):
+  - Tambah toggle **Aktif | Arsip** di [ItemsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ItemsView.tsx) untuk melihat varian yang diarsipkan dan tombol **Pulihkan**.
+- [ ] **Toast Tidak Menutupi Judul di HP**: Posisikan toast di `top-[68px]` (di bawah sticky header, dengan `pointer-events-none`) atau `bottom-20` di HP agar judul halaman tidak pernah tertutup.
+- [ ] **Filter Tanggal/Bulan Laporan di HP**: Ubah input tanggal & bulan di [ReportsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ReportsView.tsx) menjadi `w-full sm:w-auto` agar `"Desember 2026"` tidak terpotong di layar HP.
+- [ ] Verifikasi `go test -v ./...`, `npm run test:e2e`, build, deploy & push ke GitHub.

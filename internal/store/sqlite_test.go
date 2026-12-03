@@ -449,4 +449,17 @@ func TestPhase6ExpenseCategoriesSoftDelete(t *testing.T) {
 	if creditSale.Payments == nil {
 		t.Fatalf("expected non-nil empty Payments slice on credit sale")
 	}
+
+	// Phase 13: Archive (soft-delete) variant with stock/sales, list archived, and restore
+	if err := st.DeleteVariant(ctx, prods[0].Variants[0].ID); err != nil {
+		t.Fatalf("DeleteVariant archive: %v", err)
+	}
+	archived, err := st.ListArchivedVariants(ctx)
+	if err != nil || len(archived) == 0 {
+		t.Fatalf("ListArchivedVariants: %v len=%d", err, len(archived))
+	}
+	restoredV, err := st.RestoreVariant(ctx, prods[0].Variants[0].ID)
+	if err != nil || restoredV.ID != prods[0].Variants[0].ID {
+		t.Fatalf("RestoreVariant: %v", err)
+	}
 }

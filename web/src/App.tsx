@@ -712,7 +712,7 @@ export default function App() {
       />
 
       {toast && (
-        <div className="fixed right-4 top-20 z-50 bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px] shadow-lg">
+        <div className="fixed right-4 top-[68px] z-50 pointer-events-none bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px] shadow-lg">
           {toast}
         </div>
       )}

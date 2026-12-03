@@ -67,6 +67,22 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   const [delCatTarget, setDelCatTarget] = useState<Category | null>(null)
   const [editingCatId, setEditingCatId] = useState<number | null>(null)
   const [editingCatName, setEditingCatName] = useState('')
+  const [viewMode, setViewMode] = useState<'active' | 'archive'>('active')
+  const [archivedRows, setArchivedRows] = useState<ProductVariant[]>([])
+  const [archiveLoading, setArchiveLoading] = useState(false)
+
+  const openArchive = async () => {
+    setViewMode('archive')
+    setArchiveLoading(true)
+    try {
+      const list = await api.listArchivedVariants()
+      setArchivedRows(list)
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal memuat arsip barang')
+    } finally {
+      setArchiveLoading(false)
+    }
+  }
 
   const openHistory = async (v: ProductVariant) => {
     setHistoryTarget(v)
@@ -334,12 +350,134 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               {t.items_reset}
             </button>
           </div>
-          <span className="text-[12px] text-[#5B6472]">
-            {filtered.length} {t.items_models}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {isOwner && (
+              <div className="inline-flex rounded-lg border border-[#8A94A6] bg-[#F8FAFC] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('active')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                    viewMode === 'active'
+                      ? 'bg-white text-[#111827] shadow-xs'
+                      : 'text-[#5B6472]'
+                  }`}
+                >
+                  Aktif
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openArchive()}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                    viewMode === 'archive'
+                      ? 'bg-white text-[#111827] shadow-xs'
+                      : 'text-[#5B6472]'
+                  }`}
+                >
+                  Arsip
+                </button>
+              </div>
+            )}
+            <span className="text-[12px] text-[#5B6472]">
+              {viewMode === 'archive'
+                ? `${archivedRows.length} arsip`
+                : `${filtered.length} ${t.items_models}`}
+            </span>
+          </div>
         </div>
 
-        <div className="hidden md:block overflow-x-auto">
+        {viewMode === 'archive' && isOwner ? (
+          <div>
+            {archiveLoading ? (
+              <div className="p-6 text-center text-[13px] text-[#5B6472]">Memuat arsip barang...</div>
+            ) : archivedRows.length === 0 ? (
+              <div className="p-8 text-center text-[13px] text-[#5B6472]">
+                Belum ada barang yang diarsipkan.
+              </div>
+            ) : (
+              <>
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[13px]">
+                    <thead>
+                      <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
+                        <th className="py-2.5 px-3.5">Kode</th>
+                        <th className="py-2.5 px-3.5">Nama Barang &amp; Jenis</th>
+                        <th className="py-2.5 px-3.5">Kategori</th>
+                        <th className="py-2.5 px-3 text-right">Stok</th>
+                        <th className="py-2.5 px-3 text-right">Harga Jual</th>
+                        <th className="py-2.5 px-3.5 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {archivedRows.map((v) => (
+                        <tr key={v.id} className="border-b border-[#E8ECF2]">
+                          <td className="py-2.5 px-3.5 font-medium">{v.code}</td>
+                          <td className="py-2.5 px-3.5">
+                            {v.product_name} ({v.variant_name})
+                          </td>
+                          <td className="py-2.5 px-3.5 text-[#5B6472]">{v.category}</td>
+                          <td className="py-2.5 px-3 text-right tabular">{v.current_stock}</td>
+                          <td className="py-2.5 px-3 text-right tabular">{rp(v.default_sell_price)}</td>
+                          <td className="py-2.5 px-3.5 text-right">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const restored = await api.restoreVariant(v.id)
+                                  setArchivedRows((prev) => prev.filter((x) => x.id !== v.id))
+                                  onVariantSaved?.(restored)
+                                  onToast(`Barang ${v.code} dipulihkan`)
+                                  void onRefresh()
+                                } catch (err) {
+                                  onToast(err instanceof Error ? err.message : 'Gagal memulihkan')
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
+                            >
+                              Pulihkan
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="md:hidden divide-y divide-[#E8ECF2]">
+                  {archivedRows.map((v) => (
+                    <div key={v.id} className="p-3.5 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[13px] font-bold text-[#111827]">
+                          {v.product_name} ({v.variant_name})
+                        </div>
+                        <div className="text-xs text-[#5B6472] tabular">
+                          {v.code} · {v.category} · Stok {v.current_stock}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const restored = await api.restoreVariant(v.id)
+                            setArchivedRows((prev) => prev.filter((x) => x.id !== v.id))
+                            onVariantSaved?.(restored)
+                            onToast(`Barang ${v.code} dipulihkan`)
+                            void onRefresh()
+                          } catch (err) {
+                            onToast(err instanceof Error ? err.message : 'Gagal memulihkan')
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#16A34A] cursor-pointer shrink-0"
+                      >
+                        Pulihkan
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="hidden md:block overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
@@ -589,6 +727,8 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             })
           )}
         </div>
+          </>
+        )}
       </div>
 
       {/* Modal Tambah Barang / Jenis */}

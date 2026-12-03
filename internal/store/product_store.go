@@ -158,6 +158,70 @@ func (s *SQLiteStore) DeleteVariant(ctx context.Context, variantID int64) error 
 	return tx.Commit()
 }
 
+func (s *SQLiteStore) ListArchivedVariants(ctx context.Context) ([]ProductVariant, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT v.id, v.product_id, p.name, p.category, p.brand, p.unit,
+		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
+		       v.initial_stock,
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
+		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0),
+		       v.current_stock, v.created_at
+		FROM product_variants v
+		JOIN products p ON p.id = v.product_id
+		WHERE v.deleted_at IS NOT NULL
+		ORDER BY v.deleted_at DESC, v.id DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []ProductVariant
+	for rows.Next() {
+		var v ProductVariant
+		if err := rows.Scan(
+			&v.ID, &v.ProductID, &v.ProductName, &v.Category, &v.Brand, &v.Unit,
+			&v.Code, &v.VariantName, &v.CostPrice, &v.DefaultSellPrice,
+			&v.InitialStock, &v.StockIn, &v.StockOut, &v.CurrentStock, &v.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		list = append(list, v)
+	}
+	return list, rows.Err()
+}
+
+func (s *SQLiteStore) RestoreVariant(ctx context.Context, variantID int64) (ProductVariant, error) {
+	if variantID <= 0 {
+		return ProductVariant{}, ErrInvalidInput
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE product_variants SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL`, variantID)
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ProductVariant{}, ErrNotFound
+	}
+	var out ProductVariant
+	err = s.db.QueryRowContext(ctx, `
+		SELECT v.id, v.product_id, p.name, p.category, p.brand, p.unit,
+		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
+		       v.initial_stock,
+		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
+		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0),
+		       v.current_stock, v.created_at
+		FROM product_variants v
+		JOIN products p ON p.id = v.product_id
+		WHERE v.id = ?`, variantID,
+	).Scan(
+		&out.ID, &out.ProductID, &out.ProductName, &out.Category, &out.Brand, &out.Unit,
+		&out.Code, &out.VariantName, &out.CostPrice, &out.DefaultSellPrice,
+		&out.InitialStock, &out.StockIn, &out.StockOut, &out.CurrentStock, &out.CreatedAt,
+	)
+	return out, err
+}
+
 func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, name, category, brand, unit, created_at

@@ -285,6 +285,8 @@ type Store interface {
 	CreateVariant(ctx context.Context, in CreateVariantInput) (ProductVariant, error)
 	UpdateVariant(ctx context.Context, variantID int64, in UpdateVariantInput) (ProductVariant, error)
 	DeleteVariant(ctx context.Context, variantID int64) error
+	ListArchivedVariants(ctx context.Context) ([]ProductVariant, error)
+	RestoreVariant(ctx context.Context, variantID int64) (ProductVariant, error)
 	RecordStockMovement(ctx context.Context, in RecordStockInput) (StockMovement, ProductVariant, error)
 	ListStockMovements(ctx context.Context, variantID int64) ([]StockMovement, error)
 

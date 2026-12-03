@@ -311,4 +311,28 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     expect(numBoxes[2]).toBeGreaterThan(numBoxes[1])
     await addModal.getByRole('button', { name: 'Batal' }).click()
   })
+
+  test('TC-12: Arsip Barang & Pulihkan dari Tab Arsip', async ({ page }) => {
+    await login(page, 'admin', 'furnistock123')
+    await page.getByTitle('Data Barang & Stok').click()
+
+    // Edit MJR-E2E-01 (pernah terjual) -> Hapus/Arsipkan
+    const row = page.locator('tr', { hasText: 'MJR-E2E-01' })
+    await expect(row).toBeVisible()
+    await row.getByRole('button', { name: 'Edit' }).click()
+    await page.getByRole('button', { name: 'Hapus Barang' }).click()
+    await page.getByRole('button', { name: 'Ya, Hapus' }).click()
+    await expect(page.locator('tr', { hasText: 'MJR-E2E-01' })).toHaveCount(0)
+
+    // Buka tab Arsip -> Pulihkan MJR-E2E-01
+    await page.getByRole('button', { name: 'Arsip', exact: true }).click()
+    const archRow = page.locator('tr', { hasText: 'MJR-E2E-01' })
+    await expect(archRow).toBeVisible()
+    await archRow.getByRole('button', { name: 'Pulihkan' }).click()
+    await expect(page.locator('tr', { hasText: 'MJR-E2E-01' })).toHaveCount(0)
+
+    // Kembali ke tab Aktif -> MJR-E2E-01 ada lagi
+    await page.getByRole('button', { name: 'Aktif', exact: true }).click()
+    await expect(page.locator('tr', { hasText: 'MJR-E2E-01' })).toBeVisible()
+  })
 })

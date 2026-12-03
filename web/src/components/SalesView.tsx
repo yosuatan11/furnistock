@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Plus, Printer, Search, Trash2, Copy } from 'lucide-react'
-import { api, rp, type Product, type ProductVariant, type Sale } from '../api'
+import { api, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -26,7 +26,7 @@ interface DraftPayment {
   amount: number
 }
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = todayWIB
 
 export const SalesView: React.FC<SalesViewProps> = ({
   products,

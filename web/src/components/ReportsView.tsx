@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Database, FileSpreadsheet, TrendingUp, Wallet } from 'lucide-react'
-import { api, rp, type DailyReport, type MonthlyReport } from '../api'
+import { api, rp, todayWIB, type DailyReport, type MonthlyReport } from '../api'
 import { dict, type Lang } from '../i18n'
 
 interface ReportsViewProps {
@@ -9,11 +9,7 @@ interface ReportsViewProps {
   onToast: (msg: string) => void
 }
 
-function todayISO() {
-  const d = new Date()
-  const tzOffset = d.getTimezoneOffset() * 60000
-  return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10)
-}
+const todayISO = todayWIB
 
 export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast }) => {
   const t = dict[lang]
@@ -73,7 +69,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
             type="date"
             value={date}
@@ -82,13 +78,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
               setDate(v)
               if (v.length >= 7) setMonth(v.slice(0, 7))
             }}
-            className="px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
+            className="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
           />
           <input
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
+            className="w-full sm:w-auto min-w-[165px] px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
           />
           <a
             href={`/api/export/report.xlsx?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`}

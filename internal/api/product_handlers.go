@@ -178,6 +178,40 @@ func (h *Handler) deleteVariant(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
+func (h *Handler) listArchivedVariants(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	list, err := h.store.ListArchivedVariants(r.Context())
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if list == nil {
+		list = []store.ProductVariant{}
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (h *Handler) restoreVariant(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID varian tidak valid"})
+		return
+	}
+	v, err := h.store.RestoreVariant(r.Context(), id)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
 func (h *Handler) listStockMovements(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {

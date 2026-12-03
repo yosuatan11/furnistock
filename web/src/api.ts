@@ -157,6 +157,8 @@ export interface CreateExpensePayload {
 
 export const rp = (n: number) => 'Rp' + Math.round(n || 0).toLocaleString('id-ID')
 
+export const todayWIB = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     credentials: 'include',
@@ -204,6 +206,9 @@ export const api = {
     request<ProductVariant>(`/api/variants/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteVariant: (id: number) =>
     request<{ status: string }>(`/api/variants/${id}`, { method: 'DELETE' }),
+  listArchivedVariants: () => request<ProductVariant[]>('/api/variants/archived'),
+  restoreVariant: (id: number) =>
+    request<ProductVariant>(`/api/variants/${id}/restore`, { method: 'POST' }),
   recordStock: (payload: RecordStockPayload) =>
     request<{ variant: ProductVariant }>('/api/stock-movements', {
       method: 'POST',

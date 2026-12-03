@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
-import { api, rp, type Expense, type ExpenseCategory, type Sale } from '../api'
+import { api, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -17,7 +17,7 @@ interface FinanceViewProps {
   onToast: (msg: string) => void
 }
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = todayWIB
 
 export const FinanceView: React.FC<FinanceViewProps> = ({
   receivables,

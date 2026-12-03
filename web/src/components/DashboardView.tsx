@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, CreditCard, Package, TrendingUp, Wallet } from 'lucide-react'
-import { api, rp, type DailyReport, type MonthlyReport, type Product, type Sale } from '../api'
+import { api, rp, todayWIB, type DailyReport, type MonthlyReport, type Product, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 
 interface DashboardViewProps {
@@ -12,11 +12,7 @@ interface DashboardViewProps {
   onNavigate: (tab: 'items' | 'sales' | 'finance' | 'reports') => void
 }
 
-function todayISO() {
-  const d = new Date()
-  const tzOffset = d.getTimezoneOffset() * 60000
-  return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10)
-}
+const todayISO = todayWIB
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   products,
