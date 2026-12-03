@@ -13,6 +13,7 @@ var (
 	ErrUnauthorized      = errors.New("username atau password salah")
 	ErrDuplicateUser     = errors.New("username sudah digunakan")
 	ErrCategoryInUse     = errors.New("kategori masih dipakai oleh barang")
+	ErrVariantInUse      = errors.New("barang tidak bisa dihapus karena masih ada stok atau sudah ada riwayat penjualan")
 )
 
 type User struct {
@@ -277,11 +278,13 @@ type Store interface {
 	// Products, Categories, Variants & Stock (Phase 2)
 	ListCategories(ctx context.Context) ([]Category, error)
 	CreateCategory(ctx context.Context, name string) (Category, error)
+	UpdateCategory(ctx context.Context, id int64, name string) (Category, error)
 	DeleteCategory(ctx context.Context, id int64) error
 	ListProducts(ctx context.Context) ([]Product, error)
 	CreateProduct(ctx context.Context, in CreateProductInput) (Product, error)
 	CreateVariant(ctx context.Context, in CreateVariantInput) (ProductVariant, error)
 	UpdateVariant(ctx context.Context, variantID int64, in UpdateVariantInput) (ProductVariant, error)
+	DeleteVariant(ctx context.Context, variantID int64) error
 	RecordStockMovement(ctx context.Context, in RecordStockInput) (StockMovement, ProductVariant, error)
 	ListStockMovements(ctx context.Context, variantID int64) ([]StockMovement, error)
 

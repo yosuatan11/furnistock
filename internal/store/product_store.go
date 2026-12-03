@@ -70,6 +70,91 @@ func (s *SQLiteStore) DeleteCategory(ctx context.Context, id int64) error {
 	return err
 }
 
+func (s *SQLiteStore) UpdateCategory(ctx context.Context, id int64, name string) (Category, error) {
+	clean := strings.TrimSpace(name)
+	if id <= 0 || clean == "" {
+		return Category{}, ErrInvalidInput
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Category{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var oldName, createdAt string
+	err = tx.QueryRowContext(ctx, `SELECT name, created_at FROM categories WHERE id = ?`, id).Scan(&oldName, &createdAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Category{}, ErrNotFound
+	}
+	if err != nil {
+		return Category{}, err
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE categories SET name = ? WHERE id = ?`, clean, id); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return Category{}, ErrDuplicateCode
+		}
+		return Category{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE products SET category = ? WHERE category = ?`, clean, oldName); err != nil {
+		return Category{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Category{}, err
+	}
+	return Category{ID: id, Name: clean, CreatedAt: createdAt}, nil
+}
+
+func (s *SQLiteStore) DeleteVariant(ctx context.Context, variantID int64) error {
+	if variantID <= 0 {
+		return ErrInvalidInput
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var productID int64
+	var curStock int
+	err = tx.QueryRowContext(ctx, `SELECT product_id, current_stock FROM product_variants WHERE id = ?`, variantID).Scan(&productID, &curStock)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if curStock > 0 {
+		return ErrVariantInUse
+	}
+	var saleCount int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sale_items WHERE variant_id = ?`, variantID).Scan(&saleCount); err != nil {
+		return err
+	}
+	if saleCount > 0 {
+		return ErrVariantInUse
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM stock_movements WHERE variant_id = ?`, variantID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM product_variants WHERE id = ?`, variantID); err != nil {
+		return err
+	}
+
+	var rem int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM product_variants WHERE product_id = ?`, productID).Scan(&rem); err != nil {
+		return err
+	}
+	if rem == 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM products WHERE id = ?`, productID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, name, category, brand, unit, created_at

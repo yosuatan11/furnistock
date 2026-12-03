@@ -415,4 +415,38 @@ func TestPhase6ExpenseCategoriesSoftDelete(t *testing.T) {
 	if err != nil || restored.ID != updated.ID {
 		t.Fatalf("expected restore of id=%d, got %+v err=%v", updated.ID, restored, err)
 	}
+
+	// Phase 9: Credit sale Payments slice must be non-nil, UpdateCategory, DeleteVariant guard
+	pZero, err := st.CreateProduct(ctx, CreateProductInput{
+		Name:             "Kursi Hapus Uji",
+		Category:         "Kursi",
+		Unit:             "Unit",
+		Code:             "DEL-001",
+		VariantName:      "Standard",
+		CostPrice:        50000,
+		DefaultSellPrice: 100000,
+		InitialStock:     0,
+	})
+	if err != nil || len(pZero.Variants) == 0 {
+		t.Fatalf("CreateProduct zero stock: %v", err)
+	}
+	if err := st.DeleteVariant(ctx, pZero.Variants[0].ID); err != nil {
+		t.Fatalf("DeleteVariant zero stock no sales should succeed: %v", err)
+	}
+
+	// Credit sale (empty payments) -> Payments must be non-nil []
+	prods, _ := st.ListProducts(ctx)
+	creditSale, err := st.CreateSale(ctx, CreateSaleInput{
+		SaleDate:     "2026-12-03",
+		CustomerName: "Kredit Uji",
+		Items:        []CreateSaleItemInput{{VariantID: prods[0].Variants[0].ID, Qty: 1, SellPrice: 100000}},
+		Payments:     nil,
+		CreatedBy:    "Owner",
+	})
+	if err != nil {
+		t.Fatalf("CreateSale credit: %v", err)
+	}
+	if creditSale.Payments == nil {
+		t.Fatalf("expected non-nil empty Payments slice on credit sale")
+	}
 }

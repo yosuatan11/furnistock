@@ -238,7 +238,7 @@ func (s *SQLiteStore) CreateSale(ctx context.Context, in CreateSaleInput) (Sale,
 		it.ID, _ = ir.LastInsertId()
 	}
 
-	var savedPayments []SalePayment
+	savedPayments := []SalePayment{}
 	for _, pm := range in.Payments {
 		if pm.Amount <= 0 {
 			continue

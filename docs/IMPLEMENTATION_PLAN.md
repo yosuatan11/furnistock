@@ -100,3 +100,23 @@
   4. [ReportsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ReportsView.tsx): Kartu penjualan & laba kotor per kategori.
   5. [App.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/App.tsx): Kartu daftar staf pada Manajemen Staf.
 - [x] Verifikasi: build, Playwright E2E (desktop & mobile `390×844`), deploy & push ke GitHub.
+
+---
+
+## Tahap 9 — Perbaikan Bug QA & Peningkatan UX *(Selesai)*
+### Prioritas Tinggi
+- [x] **Fix BUG-2 (Blank screen saat simpan Penjualan Kredit)**: Pastikan slice `Payments` & `Items` di `Sale` (`sales_store.go`) selalu di-serialize sebagai `[]` (bukan `null`), serta beri guard `waSale.payments ?? []` di `SalesView.tsx`.
+- [x] **Fix BUG-1 (List tidak langsung refresh setelah aksi)**: Pastikan `onRefresh` di-`await` pada semua aksi simpan/hapus (`ItemsView`, `SalesView`, `FinanceView`, `App.tsx`).
+- [x] **Fix BUG-3 & Konfirmasi Hapus (ganti `window.confirm` dengan `ConfirmModal`)**:
+  - Tombol **Retur** di Riwayat Penjualan memakai `ConfirmModal` kustom (desktop & mobile).
+  - Dialog konfirmasi sebelum hapus Kategori Barang, Kategori Pengeluaran, Pengeluaran, Staf, dan Barang.
+- [x] **Fix GAP-1 (Hapus Barang / Varian)**: Endpoint `DELETE /api/variants/{id}` (khusus `owner`, ditolak jika stok > 0 atau pernah ada penjualan) + tombol `Hapus Barang` di modal Edit Barang.
+
+### Prioritas Sedang (UX)
+- [x] **Sidebar Desktop + Label**: Hapus teks `(Tahap 3)` / `(Tahap 4)` di tooltip/title navigasi.
+- [x] **Feedback Export Excel**: Toast `"File Excel sedang diunduh..."` saat klik Export Excel.
+- [x] **Edit Nama Kategori Barang**: Aksi Rename/Edit nama pada modal Kelola Kategori Barang (`PUT /api/categories/{id}`).
+- [x] **Form Tambah/Edit Barang di HP**: Ubah grid 3 kolom menjadi `grid-cols-1 sm:grid-cols-3`.
+- [x] **Loading State Dashboard**: Tampilkan `...` saat memuat data awal (bukan angka `Rp 0`).
+- [x] **Audit & Fix Mobile Horizontal Overflow**: Verifikasi otomatis di Playwright `TC-11` (`scrollWidth <= innerWidth` di semua 6 menu pada `390×844`).
+- [x] **Keuntungan di Baris Baru (Line Baru)**: Nominal laba (`Laba: +Rp ...`) di baris terpisah pada card penjualan harian mobile (`SalesView.tsx`).

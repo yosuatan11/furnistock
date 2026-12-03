@@ -140,6 +140,44 @@ func (h *Handler) recordStockMovement(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) updateCategory(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID kategori tidak valid"})
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	cat, err := h.store.UpdateCategory(r.Context(), id, body.Name)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, cat)
+}
+
+func (h *Handler) deleteVariant(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID varian tidak valid"})
+		return
+	}
+	if err := h.store.DeleteVariant(r.Context(), id); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
 func (h *Handler) listStockMovements(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {

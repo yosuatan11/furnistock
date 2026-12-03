@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, CreditCard, KeyRound, LayoutDashboard, LogOut, Package, ShoppingBag, Users } from 'lucide-react'
 import { api, type Category, type Expense, type ExpenseCategory, type Product, type Sale, type User } from './api'
 import { dict, getInitialLang, saveLang, type Lang } from './i18n'
+import { ConfirmModal } from './components/ConfirmModal'
 import { LoginView } from './components/LoginView'
 import { DashboardView } from './components/DashboardView'
 import { ItemsView } from './components/ItemsView'
@@ -51,6 +52,7 @@ export default function App() {
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([])
   const [staff, setStaff] = useState<User[]>([])
   const [newStaff, setNewStaff] = useState({ username: '', display_name: '', role: 'staff', password: '' })
+  const [delStaffTarget, setDelStaffTarget] = useState<User | null>(null)
   const [pwOpen, setPwOpen] = useState(false)
   const [oldPw, setOldPw] = useState('')
   const [newPw, setNewPw] = useState('')
@@ -233,7 +235,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setTab('sales')}
-            title="Penjualan (Tahap 3)"
+            title="Penjualan Harian"
             className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
               tab === 'sales'
                 ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
@@ -245,7 +247,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setTab('finance')}
-            title="Piutang & Pengeluaran (Tahap 3)"
+            title="Piutang & Pengeluaran"
             className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
               tab === 'finance'
                 ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
@@ -257,7 +259,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setTab('reports')}
-            title="Laporan & Excel (Tahap 4)"
+            title="Laporan & Excel"
             className={`w-9 h-9 rounded-full grid place-items-center cursor-pointer ${
               tab === 'reports'
                 ? 'bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white'
@@ -300,7 +302,7 @@ export default function App() {
               sales={sales}
               isOwner={isOwner}
               lang={lang}
-              onRefresh={() => void loadAll()}
+              onRefresh={() => loadAll()}
               onToast={showToast}
             />
           )}
@@ -311,7 +313,7 @@ export default function App() {
               categories={categories}
               isOwner={isOwner}
               lang={lang}
-              onRefresh={() => void loadAll()}
+              onRefresh={() => loadAll()}
               onToast={showToast}
             />
           )}
@@ -323,7 +325,7 @@ export default function App() {
               expenseCategories={expenseCategories}
               isOwner={isOwner}
               lang={lang}
-              onRefresh={() => void loadAll()}
+              onRefresh={() => loadAll()}
               onToast={showToast}
             />
           )}
@@ -406,15 +408,7 @@ export default function App() {
                           {s.id !== user.id && (
                             <button
                               type="button"
-                              onClick={async () => {
-                                try {
-                                  await api.deleteUser(s.id)
-                                  setStaff((prev) => prev.filter((x) => x.id !== s.id))
-                                  showToast('Staf dihapus')
-                                } catch (err) {
-                                  showToast(err instanceof Error ? err.message : 'Gagal menghapus staf')
-                                }
-                              }}
+                              onClick={() => setDelStaffTarget(s)}
                               className="text-[12px] text-[#DC2626] hover:underline bg-transparent border-0 cursor-pointer"
                             >
                               Hapus
@@ -441,15 +435,7 @@ export default function App() {
                       {s.id !== user.id && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await api.deleteUser(s.id)
-                              setStaff((prev) => prev.filter((x) => x.id !== s.id))
-                              showToast('Staf dihapus')
-                            } catch (err) {
-                              showToast(err instanceof Error ? err.message : 'Gagal menghapus staf')
-                            }
-                          }}
+                          onClick={() => setDelStaffTarget(s)}
                           className="px-2.5 py-1 rounded-lg border border-[#E8ECF2] bg-white text-[12px] text-[#DC2626] cursor-pointer"
                         >
                           Hapus
@@ -592,8 +578,32 @@ export default function App() {
         </div>
       )}
 
+      <ConfirmModal
+        open={Boolean(delStaffTarget)}
+        title="Hapus Staf?"
+        message={
+          delStaffTarget
+            ? `Akun ${delStaffTarget.display_name} (@${delStaffTarget.username}) akan dihapus.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus"
+        onConfirm={async () => {
+          if (!delStaffTarget) return
+          try {
+            await api.deleteUser(delStaffTarget.id)
+            setStaff((prev) => prev.filter((x) => x.id !== delStaffTarget.id))
+            showToast('Staf dihapus')
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Gagal menghapus staf')
+          } finally {
+            setDelStaffTarget(null)
+          }
+        }}
+        onCancel={() => setDelStaffTarget(null)}
+      />
+
       {toast && (
-        <div className="fixed right-4 bottom-20 z-50 bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px]">
+        <div className="fixed right-4 top-20 z-50 bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px] shadow-lg">
           {toast}
         </div>
       )}

@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react'
-import { FileSpreadsheet, Plus, RotateCcw, Search, Tags, Trash2 } from 'lucide-react'
+import { Check, FileSpreadsheet, Pencil, Plus, RotateCcw, Search, Tags, Trash2, X } from 'lucide-react'
 import { api, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
 import { dict, type Lang } from '../i18n'
+import { ConfirmModal } from './ConfirmModal'
 
 interface ItemsViewProps {
   products: Product[]
   categories: Category[]
   isOwner: boolean
   lang: Lang
-  onRefresh: () => void
+  onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
 }
 
@@ -56,6 +57,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   const [historyTarget, setHistoryTarget] = useState<ProductVariant | null>(null)
   const [historyRows, setHistoryRows] = useState<StockMovement[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
+  const [delVariantTarget, setDelVariantTarget] = useState<ProductVariant | null>(null)
+  const [delCatTarget, setDelCatTarget] = useState<Category | null>(null)
+  const [editingCatId, setEditingCatId] = useState<number | null>(null)
+  const [editingCatName, setEditingCatName] = useState('')
 
   const openHistory = async (v: ProductVariant) => {
     setHistoryTarget(v)
@@ -168,7 +173,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         onToast(`Barang ${formName} ditambahkan`)
       }
       setAddOpen(false)
-      onRefresh()
+      await onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal menyimpan')
     } finally {
@@ -195,7 +200,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       })
       onToast(`Data ${editTarget.code} diperbarui`)
       setEditTarget(null)
-      onRefresh()
+      await onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal memperbarui')
     } finally {
@@ -226,7 +231,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           : `Stok keluar -${movQty} (${stockTarget.v.code})`
       )
       setStockTarget(null)
-      onRefresh()
+      await onRefresh()
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Gagal mencatat stok')
     } finally {
@@ -248,6 +253,9 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         <div className="flex flex-wrap gap-2">
           <a
             href="/api/export/items.xlsx"
+            onClick={() =>
+              onToast(lang === 'id' ? 'File Excel sedang diunduh...' : 'Downloading Excel file...')
+            }
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#D5DCE6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
           >
             <FileSpreadsheet size={14} className="text-[#16A34A]" />
@@ -588,7 +596,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       className="w-full px-3 py-1.5 border border-[#D5DCE6] rounded-lg text-[13px]"
                     />
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
                         Kategori <span className="text-[#DC2626]">*</span>
@@ -776,7 +784,23 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2 mt-5">
+            <div className="flex items-center justify-between gap-2 mt-5">
+              {isOwner ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = editTarget
+                    setEditTarget(null)
+                    setDelVariantTarget(target)
+                  }}
+                  className="px-3 py-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] text-[12.5px] font-semibold cursor-pointer"
+                >
+                  Hapus Barang
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
@@ -784,14 +808,15 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               >
                 Batal
               </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSaveEdit}
-                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
-              >
-                {saving ? 'Menyimpan...' : 'Simpan'}
-              </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveEdit}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold cursor-pointer"
+                >
+                  {saving ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -929,7 +954,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     await api.createCategory(newCatName.trim())
                     setNewCatName('')
                     onToast('Kategori ditambahkan')
-                    onRefresh()
+                    await onRefresh()
                   } catch (err) {
                     setFormErr(err instanceof Error ? err.message : 'Gagal menambah kategori')
                   } finally {
@@ -944,32 +969,75 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
 
             <div className="max-h-56 overflow-y-auto border border-[#E8ECF2] rounded-xl divide-y divide-[#E8ECF2]">
               {categories.map((c) => (
-                <div key={c.id} className="flex items-center justify-between px-3 py-2 text-[13px]">
-                  <span>
-                    {c.name}{' '}
-                    <span className="text-[11.5px] text-[#8892A2]">({c.product_count} barang)</span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={c.product_count > 0}
-                    title={
-                      c.product_count > 0
-                        ? `Dipakai oleh ${c.product_count} barang`
-                        : 'Hapus kategori'
-                    }
-                    onClick={async () => {
-                      try {
-                        await api.deleteCategory(c.id)
-                        onToast(`Kategori ${c.name} dihapus`)
-                        onRefresh()
-                      } catch (err) {
-                        onToast(err instanceof Error ? err.message : 'Gagal menghapus')
-                      }
-                    }}
-                    className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
+                  {editingCatId === c.id ? (
+                    <div className="flex items-center gap-1.5 flex-1">
+                      <input
+                        type="text"
+                        value={editingCatName}
+                        onChange={(e) => setEditingCatName(e.target.value)}
+                        className="flex-1 px-2 py-1 border border-[#D5DCE6] rounded text-[12.5px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.updateCategory(c.id, editingCatName)
+                            setEditingCatId(null)
+                            onToast('Kategori diperbarui')
+                            await onRefresh()
+                          } catch (err) {
+                            onToast(err instanceof Error ? err.message : 'Gagal mengubah kategori')
+                          }
+                        }}
+                        className="p-1 rounded text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
+                        title="Simpan"
+                      >
+                        <Check size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCatId(null)}
+                        className="p-1 rounded text-[#8892A2] hover:bg-[#F8FAFC] cursor-pointer"
+                        title="Batal"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span>
+                        {c.name}{' '}
+                        <span className="text-[11.5px] text-[#8892A2]">({c.product_count} barang)</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCatId(c.id)
+                            setEditingCatName(c.name)
+                          }}
+                          className="p-1 rounded text-[#8892A2] hover:text-[#2584E8] cursor-pointer"
+                          title="Ubah nama kategori"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={c.product_count > 0}
+                          title={
+                            c.product_count > 0
+                              ? `Dipakai oleh ${c.product_count} barang`
+                              : 'Hapus kategori'
+                          }
+                          onClick={() => setDelCatTarget(c)}
+                          className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </span>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -1091,6 +1159,58 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(delVariantTarget)}
+        title="Hapus Barang?"
+        message={
+          delVariantTarget
+            ? `Varian ${delVariantTarget.code} (${delVariantTarget.product_name}) akan dihapus permanen. Hanya bisa dihapus jika stok 0 dan belum pernah terjual.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus"
+        loading={saving}
+        onConfirm={async () => {
+          if (!delVariantTarget) return
+          setSaving(true)
+          try {
+            await api.deleteVariant(delVariantTarget.id)
+            onToast(`Barang ${delVariantTarget.code} dihapus`)
+            setDelVariantTarget(null)
+            await onRefresh()
+          } catch (err) {
+            onToast(err instanceof Error ? err.message : 'Gagal menghapus barang')
+            setDelVariantTarget(null)
+          } finally {
+            setSaving(false)
+          }
+        }}
+        onCancel={() => setDelVariantTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(delCatTarget)}
+        title="Hapus Kategori?"
+        message={delCatTarget ? `Kategori "${delCatTarget.name}" akan dihapus permanen.` : ''}
+        confirmLabel="Ya, Hapus"
+        loading={saving}
+        onConfirm={async () => {
+          if (!delCatTarget) return
+          setSaving(true)
+          try {
+            await api.deleteCategory(delCatTarget.id)
+            onToast(`Kategori ${delCatTarget.name} dihapus`)
+            setDelCatTarget(null)
+            await onRefresh()
+          } catch (err) {
+            onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
+            setDelCatTarget(null)
+          } finally {
+            setSaving(false)
+          }
+        }}
+        onCancel={() => setDelCatTarget(null)}
+      />
     </div>
   )
 }

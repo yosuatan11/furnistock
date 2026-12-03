@@ -92,6 +92,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
           />
           <a
             href={`/api/export/report.xlsx?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`}
+            onClick={() =>
+              onToast(lang === 'id' ? 'File Excel sedang diunduh...' : 'Downloading Excel file...')
+            }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#3B97F7] to-[#1B6EC8] text-white text-[12.5px] font-semibold no-underline"
           >
             <FileSpreadsheet size={14} />

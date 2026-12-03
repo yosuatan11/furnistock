@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Plus, Printer, Search, Trash2, Copy } from 'lucide-react'
 import { api, rp, type Product, type ProductVariant, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
+import { ConfirmModal } from './ConfirmModal'
 
 interface SalesViewProps {
   products: Product[]
   sales: Sale[]
   isOwner: boolean
   lang: Lang
-  onRefresh: () => void
+  onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
 }
 
@@ -52,8 +53,10 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerRef = useRef<HTMLDivElement>(null)
 
-  // WA / Print Modal
+  // WA / Print Modal & Confirm Retur Modal
   const [waSale, setWaSale] = useState<Sale | null>(null)
+  const [voidTarget, setVoidTarget] = useState<Sale | null>(null)
+  const [voidLoading, setVoidLoading] = useState(false)
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -167,7 +170,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
       applyPreset('cash')
       setWaSale(created)
       onToast(`Nota ${created.invoice_no} berhasil disimpan`)
-      onRefresh()
+      await onRefresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan nota')
     } finally {
@@ -175,29 +178,37 @@ export const SalesView: React.FC<SalesViewProps> = ({
     }
   }
 
-  const handleVoid = async (sale: Sale) => {
-    if (!window.confirm(`Retur / batalkan nota ${sale.invoice_no}? Stok barang akan dikembalikan.`)) {
-      return
-    }
+  const handleVoid = (sale: Sale) => {
+    setVoidTarget(sale)
+  }
+
+  const confirmVoid = async () => {
+    if (!voidTarget) return
+    setVoidLoading(true)
     try {
-      await api.voidSale(sale.id, 'Retur dari Penjualan Harian')
-      onToast(`Nota ${sale.invoice_no} dibatalkan, stok kembali`)
-      onRefresh()
+      await api.voidSale(voidTarget.id, 'Retur dari Penjualan Harian')
+      onToast(`Nota ${voidTarget.invoice_no} dibatalkan, stok kembali`)
+      setVoidTarget(null)
+      await onRefresh()
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Gagal membatalkan nota')
+    } finally {
+      setVoidLoading(false)
     }
   }
 
   const buildWaText = (s: Sale) => {
-    const itemLines = s.items
+    const itemsList = s.items ?? []
+    const paymentsList = s.payments ?? []
+    const itemLines = itemsList
       .map((i, idx) => {
         const variant = i.variant_name && i.variant_name !== 'Standard' ? ` (${i.variant_name})` : ''
         return `${idx + 1}. *${i.product_name}${variant}*\n   ${i.qty} ${i.unit} × ${rp(i.sell_price)} = *${rp(i.subtotal_sell)}*`
       })
       .join('\n')
     const payLines =
-      s.payments.length > 0
-        ? s.payments
+      paymentsList.length > 0
+        ? paymentsList
             .map((p) => `• ${p.method.toUpperCase()} (${p.payment_date}): ${rp(p.amount)}`)
             .join('\n')
         : '• Belum ada pembayaran (Kredit)'
@@ -740,13 +751,13 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
                 <div className="flex items-center justify-between pt-1 border-t border-[#E8ECF2]">
                   <div>
-                    <span className="text-[13px] font-bold tabular text-[#111827]">
+                    <div className="text-[13px] font-bold tabular text-[#111827]">
                       {rp(s.total_amount)}
-                    </span>
+                    </div>
                     {isOwner && !hideCost && (
-                      <span className="ml-2 text-[11.5px] font-semibold tabular text-[#16A34A]">
-                        +{rp(s.gross_profit)}
-                      </span>
+                      <div className="text-[11.5px] font-semibold tabular text-[#16A34A]">
+                        Laba: +{rp(s.gross_profit)}
+                      </div>
                     )}
                   </div>
                   <div className="flex gap-1.5">
@@ -834,9 +845,9 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   <span className="tabular">{rp(waSale.total_amount)}</span>
                 </div>
 
-                {waSale.payments.length > 0 && (
+                {(waSale.payments ?? []).length > 0 && (
                   <div className="pt-1 space-y-1 text-[11.5px] text-[#4B5563]">
-                    {waSale.payments.map((p) => (
+                    {(waSale.payments ?? []).map((p) => (
                       <div key={p.id} className="flex justify-between">
                         <span>
                           Bayar {p.method.toUpperCase()} ({p.payment_date})
@@ -894,6 +905,20 @@ export const SalesView: React.FC<SalesViewProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(voidTarget)}
+        title="Retur / Batalkan Nota?"
+        message={
+          voidTarget
+            ? `Nota ${voidTarget.invoice_no} (${voidTarget.customer_name || 'Pelanggan Umum'}) akan dibatalkan dan stok barang dikembalikan.`
+            : ''
+        }
+        confirmLabel="Ya, Retur Nota"
+        loading={voidLoading}
+        onConfirm={() => void confirmVoid()}
+        onCancel={() => setVoidTarget(null)}
+      />
     </div>
   )
 }

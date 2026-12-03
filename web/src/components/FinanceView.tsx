@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
 import { api, rp, type Expense, type ExpenseCategory, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
+import { ConfirmModal } from './ConfirmModal'
 
 interface FinanceViewProps {
   receivables: Sale[]
@@ -9,7 +10,7 @@ interface FinanceViewProps {
   expenseCategories: ExpenseCategory[]
   isOwner: boolean
   lang: Lang
-  onRefresh: () => void
+  onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
 }
 
@@ -41,6 +42,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [newCatName, setNewCatName] = useState('')
   const [editingCatId, setEditingCatId] = useState<number | null>(null)
   const [editingCatName, setEditingCatName] = useState('')
+  const [delExpTarget, setDelExpTarget] = useState<Expense | null>(null)
+  const [delExpCatTarget, setDelExpCatTarget] = useState<ExpenseCategory | null>(null)
 
   useEffect(() => {
     if (expenseCategories.length > 0 && !expenseCategories.some((c) => c.name === expCat)) {
@@ -74,7 +77,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       })
       onToast(`Pelunasan ${settleTarget.invoice_no} dicatat`)
       setSettleTarget(null)
-      onRefresh()
+      await onRefresh()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Gagal menyimpan pelunasan')
     } finally {
@@ -100,7 +103,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       setExpDesc('')
       setExpAmt(0)
       onToast('Pengeluaran toko dicatat')
-      onRefresh()
+      await onRefresh()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Gagal mencatat pengeluaran')
     } finally {
@@ -332,15 +335,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       {isOwner && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await api.deleteExpense(ex.id)
-                              onToast('Pengeluaran dihapus')
-                              onRefresh()
-                            } catch (err) {
-                              onToast(err instanceof Error ? err.message : 'Gagal menghapus')
-                            }
-                          }}
+                          onClick={() => setDelExpTarget(ex)}
                           className="text-[11px] text-[#8892A2] hover:text-[#DC2626] bg-transparent border-0 cursor-pointer"
                         >
                           Hapus
@@ -442,7 +437,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   await api.createExpenseCategory(clean)
                   setNewCatName('')
                   onToast(`Kategori "${clean}" ditambahkan`)
-                  onRefresh()
+                  await onRefresh()
                 } catch (err) {
                   onToast(err instanceof Error ? err.message : 'Gagal menambah kategori')
                 }
@@ -482,7 +477,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             await api.updateExpenseCategory(c.id, editingCatName)
                             setEditingCatId(null)
                             onToast('Kategori diperbarui')
-                            onRefresh()
+                            await onRefresh()
                           } catch (err) {
                             onToast(err instanceof Error ? err.message : 'Gagal mengubah kategori')
                           }
@@ -518,15 +513,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await api.deleteExpenseCategory(c.id)
-                              onToast(`Kategori "${c.name}" dinonaktifkan`)
-                              onRefresh()
-                            } catch (err) {
-                              onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
-                            }
-                          }}
+                          onClick={() => setDelExpCatTarget(c)}
                           className="p-1 rounded text-[#8892A2] hover:text-[#DC2626] cursor-pointer"
                           title="Soft delete kategori"
                         >
@@ -551,6 +538,62 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(delExpTarget)}
+        title="Hapus Pengeluaran?"
+        message={
+          delExpTarget
+            ? `Pengeluaran "${delExpTarget.description}" (${rp(delExpTarget.amount)}) akan dihapus permanen.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus"
+        loading={saving}
+        onConfirm={async () => {
+          if (!delExpTarget) return
+          setSaving(true)
+          try {
+            await api.deleteExpense(delExpTarget.id)
+            onToast('Pengeluaran dihapus')
+            setDelExpTarget(null)
+            await onRefresh()
+          } catch (err) {
+            onToast(err instanceof Error ? err.message : 'Gagal menghapus')
+            setDelExpTarget(null)
+          } finally {
+            setSaving(false)
+          }
+        }}
+        onCancel={() => setDelExpTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(delExpCatTarget)}
+        title="Nonaktifkan Kategori?"
+        message={
+          delExpCatTarget
+            ? `Kategori "${delExpCatTarget.name}" tidak akan muncul lagi di pilihan input baru, namun histori lama tetap aman.`
+            : ''
+        }
+        confirmLabel="Ya, Nonaktifkan"
+        loading={saving}
+        onConfirm={async () => {
+          if (!delExpCatTarget) return
+          setSaving(true)
+          try {
+            await api.deleteExpenseCategory(delExpCatTarget.id)
+            onToast(`Kategori "${delExpCatTarget.name}" dinonaktifkan`)
+            setDelExpCatTarget(null)
+            await onRefresh()
+          } catch (err) {
+            onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
+            setDelExpCatTarget(null)
+          } finally {
+            setSaving(false)
+          }
+        }}
+        onCancel={() => setDelExpCatTarget(null)}
+      />
     </div>
   )
 }

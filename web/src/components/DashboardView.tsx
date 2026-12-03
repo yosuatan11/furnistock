@@ -121,7 +121,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <Wallet size={14} className="text-[#2584E8]" />
           </div>
           <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-            {rp(isOwner && daily ? daily.total_sales : todaySalesFallback)}
+            {isOwner && !daily ? '...' : rp(isOwner && daily ? daily.total_sales : todaySalesFallback)}
           </div>
           <div className="text-[11.5px] text-[#8892A2] mt-0.5">
             {isOwner && daily ? `${daily.total_units_sold} unit` : `${today}`}
@@ -135,10 +135,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <TrendingUp size={14} className="text-[#16A34A]" />
             </div>
             <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-              {rp(monthly?.total_sales ?? 0)}
+              {monthly ? rp(monthly.total_sales) : '...'}
             </div>
             <div className="text-[11.5px] text-[#16A34A] font-medium mt-0.5 tabular">
-              {t.dash_net_profit}: {rp(monthly?.net_profit ?? 0)}
+              {t.dash_net_profit}: {monthly ? rp(monthly.net_profit) : '...'}
             </div>
           </div>
         ) : (

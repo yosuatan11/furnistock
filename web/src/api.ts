@@ -191,6 +191,8 @@ export const api = {
   listCategories: () => request<Category[]>('/api/categories'),
   createCategory: (name: string) =>
     request<Category>('/api/categories', { method: 'POST', body: JSON.stringify({ name }) }),
+  updateCategory: (id: number, name: string) =>
+    request<Category>(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   deleteCategory: (id: number) =>
     request<{ status: string }>(`/api/categories/${id}`, { method: 'DELETE' }),
   listProducts: () => request<Product[]>('/api/products'),
@@ -200,6 +202,8 @@ export const api = {
     request<ProductVariant>('/api/variants', { method: 'POST', body: JSON.stringify(payload) }),
   updateVariant: (id: number, payload: UpdateVariantPayload) =>
     request<ProductVariant>(`/api/variants/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteVariant: (id: number) =>
+    request<{ status: string }>(`/api/variants/${id}`, { method: 'DELETE' }),
   recordStock: (payload: RecordStockPayload) =>
     request<{ variant: ProductVariant }>('/api/stock-movements', {
       method: 'POST',

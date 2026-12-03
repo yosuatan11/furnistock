@@ -39,11 +39,12 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
 
     // Kategori yang masih dipakai barang harus tombol hapusnya disabled
     const springbedRow = page.locator('div', { hasText: /^Springbed \(\d+ barang\)$/ }).first()
-    await expect(springbedRow.getByRole('button')).toBeDisabled()
+    await expect(springbedRow.getByRole('button').last()).toBeDisabled()
 
-    // Kategori baru (0 barang) bisa dihapus
+    // Kategori baru (0 barang) bisa dihapus lewat ConfirmModal
     const newCatRow = page.locator('div', { hasText: /^Meja Kerja E2E \(0 barang\)$/ }).first()
-    await newCatRow.getByRole('button').click()
+    await newCatRow.getByRole('button', { name: '' }).last().click()
+    await page.getByRole('button', { name: 'Ya, Hapus' }).click()
     await expect(page.getByText('Meja Kerja E2E (0 barang)')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Tutup' }).click()
@@ -87,7 +88,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
 
   test('TC-04: Penjualan POS, Preset Pembayaran, Nota WA & Retur', async ({ page }) => {
     await login(page, 'admin', 'furnistock123')
-    await page.getByTitle('Penjualan (Tahap 3)').click()
+    await page.getByTitle('Penjualan Harian').click()
 
     await page.getByPlaceholder('Pelanggan Umum / Ibu Rina').fill('Pelanggan E2E')
     await page.getByPlaceholder('Ketik nama, jenis, atau kode barang untuk tambah...').fill('MJR-E2E-01')
@@ -102,15 +103,15 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     const saleRow = page.locator('tr', { hasText: 'Pelanggan E2E' }).first()
     await expect(saleRow).toBeVisible()
 
-    // Uji Retur
-    page.once('dialog', (d) => d.accept('Salah input E2E'))
+    // Uji Retur lewat ConfirmModal
     await saleRow.getByRole('button', { name: 'Retur' }).click()
+    await page.getByRole('button', { name: 'Ya, Retur Nota' }).click()
     await expect(saleRow).toContainText('Retur / Batal')
   })
 
   test('TC-05: Piutang DP, Pelunasan & Pengeluaran (Tambah + Hapus)', async ({ page }) => {
     await login(page, 'admin', 'furnistock123')
-    await page.getByTitle('Penjualan (Tahap 3)').click()
+    await page.getByTitle('Penjualan Harian').click()
 
     await page.getByPlaceholder('Pelanggan Umum / Ibu Rina').fill('Debitur E2E')
     await page.getByPlaceholder('Ketik nama, jenis, atau kode barang untuk tambah...').fill('MJR-E2E-01')
@@ -121,7 +122,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByRole('button', { name: 'Tutup' }).click()
 
     // Masuk ke Piutang & Pengeluaran
-    await page.getByTitle('Piutang & Pengeluaran (Tahap 3)').click()
+    await page.getByTitle('Piutang & Pengeluaran').click()
     const piutangRow = page.locator('tr', { hasText: 'Debitur E2E' }).first()
     await expect(piutangRow).toBeVisible()
 
@@ -129,7 +130,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByRole('button', { name: 'Simpan Pelunasan' }).click()
     await expect(page.locator('tr', { hasText: 'Debitur E2E' })).toHaveCount(0)
 
-    // Catat Pengeluaran lalu Hapus
+    // Catat Pengeluaran lalu Hapus lewat ConfirmModal
     await page.getByPlaceholder('Bensin armada kirim + uang kuli').fill('BBM E2E Test')
     await page.locator('input[type="number"]').last().fill('125000')
     await page.getByRole('button', { name: 'Simpan Pengeluaran' }).click()
@@ -137,12 +138,13 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     const expRow = page.locator('div', { hasText: 'BBM E2E Test' }).filter({ hasText: 'Hapus' }).first()
     await expect(expRow).toBeVisible()
     await expRow.getByRole('button', { name: 'Hapus' }).click()
+    await page.getByRole('button', { name: 'Ya, Hapus' }).click()
     await expect(page.getByText('BBM E2E Test')).toHaveCount(0)
   })
 
   test('TC-06: Laporan Harian, Bulanan & Ekspor Excel (.xlsx)', async ({ page }) => {
     await login(page, 'admin', 'furnistock123')
-    await page.getByTitle('Laporan & Excel (Tahap 4)').click()
+    await page.getByTitle('Laporan & Excel').click()
 
     await expect(page.getByText('Laporan Harian (')).toBeVisible()
     await expect(page.getByText('Laporan Akhir Bulan (')).toBeVisible()
@@ -170,6 +172,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     const stafRow = page.locator('tr', { hasText: 'staf_e2e' })
     await expect(stafRow).toBeVisible()
     await stafRow.getByRole('button', { name: 'Hapus' }).click()
+    await page.getByRole('button', { name: 'Ya, Hapus' }).click()
     await expect(page.locator('tr', { hasText: 'staf_e2e' })).toHaveCount(0)
 
     // Uji modal Ganti Password (password lama salah -> pesan error)
@@ -192,17 +195,17 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByTitle('Data Barang & Stok').click()
     await expect(page.locator('th', { hasText: 'Modal' })).toHaveCount(0)
 
-    await page.getByTitle('Laporan & Excel (Tahap 4)').click()
+    await page.getByTitle('Laporan & Excel').click()
     await expect(page.getByText('Akses Terbatas')).toBeVisible()
 
     // Staff tidak bisa lihat Kelola Kategori di Piutang & Pengeluaran
-    await page.getByTitle('Piutang & Pengeluaran (Tahap 3)').click()
+    await page.getByTitle('Piutang & Pengeluaran').click()
     await expect(page.getByRole('button', { name: 'Kelola Kategori' })).toHaveCount(0)
   })
 
   test('TC-09: CRUD Kategori Pengeluaran (Soft Delete + Restore + Histori Aman)', async ({ page }) => {
     await login(page, 'admin', 'furnistock123')
-    await page.getByTitle('Piutang & Pengeluaran (Tahap 3)').click()
+    await page.getByTitle('Piutang & Pengeluaran').click()
 
     await page.getByRole('button', { name: 'Kelola Kategori' }).click()
     const modal = page.locator('div.fixed', { hasText: 'Kategori Pengeluaran' })
@@ -232,6 +235,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByRole('button', { name: 'Kelola Kategori' }).click()
     const row2 = modal.locator('div', { hasText: /^Iklan E2E$/ }).first()
     await row2.getByTitle('Soft delete kategori').click()
+    await page.getByRole('button', { name: 'Ya, Nonaktifkan' }).click()
     await expect(modal.getByText('Iklan E2E')).toHaveCount(0)
     await modal.getByRole('button', { name: 'Tutup' }).click()
     await expect(page.getByText('Pasang Spanduk E2E')).toBeVisible()
@@ -267,5 +271,31 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     // Kembalikan ke ID
     await page.getByRole('button', { name: 'EN', exact: true }).click()
     await expect(page.locator('header')).toContainText('Data Barang & Stok')
+  })
+
+  test('TC-11: Penjualan Kredit (No Blank Crash) & Mobile Overflow Audit', async ({ page }) => {
+    await login(page, 'admin', 'furnistock123')
+    await page.getByTitle('Penjualan Harian').click()
+
+    await page.getByPlaceholder('Pelanggan Umum / Ibu Rina').fill('Pelanggan Kredit E2E')
+    await page.getByPlaceholder('Ketik nama, jenis, atau kode barang untuk tambah...').fill('MJR-E2E-01')
+    await page.locator('button', { hasText: 'MJR-E2E-01' }).first().click()
+    await page.getByRole('button', { name: 'Kredit / Piutang' }).click()
+    await page.getByRole('button', { name: 'Simpan Nota Penjualan' }).click()
+
+    // Harus muncul Nota Siap Kirim (bukan blank screen!)
+    await expect(page.getByText('Nota Siap Kirim')).toBeVisible()
+    await page.getByRole('button', { name: 'Tutup' }).click()
+    await expect(page.locator('tr', { hasText: 'Pelanggan Kredit E2E' }).first()).toBeVisible()
+
+    // Audit mobile overflow di semua menu pada viewport 390x844
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const navLabel of ['Ringkas', 'Barang', 'Jual', 'Piutang', 'Laporan', 'Staf']) {
+      await page.locator('nav').getByRole('button', { name: navLabel }).click()
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      )
+      expect(overflow, `Mobile horizontal overflow detected on tab ${navLabel}`).toBe(false)
+    }
   })
 })
