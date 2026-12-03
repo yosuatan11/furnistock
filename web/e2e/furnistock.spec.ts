@@ -22,6 +22,16 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await page.getByTitle('Data Barang & Stok').click()
     await expect(page.getByText('Data Barang & Stok')).toBeVisible()
 
+    // Refresh halaman harus tetap di Data Barang & Stok (#items)
+    await page.reload()
+    await expect(page.getByText('Data Barang & Stok')).toBeVisible()
+
+    // Uji Reset List mengosongkan pencarian & filter
+    const searchInput = page.getByPlaceholder('Cari kode, nama, merek...')
+    await searchInput.fill('tidak-ada-xyz')
+    await page.getByRole('button', { name: 'Reset List' }).click()
+    await expect(searchInput).toHaveValue('')
+
     await page.getByRole('button', { name: 'Kelola Kategori' }).click()
     await page.getByPlaceholder('Nama kategori baru...').fill('Meja Kerja E2E')
     await page.getByRole('button', { name: 'Tambah', exact: true }).click()

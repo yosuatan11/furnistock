@@ -9,11 +9,29 @@ import { FinanceView } from './components/FinanceView'
 import { ReportsView } from './components/ReportsView'
 
 type Tab = 'dashboard' | 'sales' | 'items' | 'finance' | 'reports' | 'users'
+const VALID_TABS: Tab[] = ['dashboard', 'sales', 'items', 'finance', 'reports', 'users']
+
+function readTabFromHash(): Tab {
+  const h = window.location.hash.replace('#', '') as Tab
+  return VALID_TABS.includes(h) ? h : 'dashboard'
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authChecking, setAuthChecking] = useState(true)
-  const [tab, setTab] = useState<Tab>('dashboard')
+  const [tab, setTab] = useState<Tab>(readTabFromHash)
+
+  useEffect(() => {
+    if (window.location.hash !== `#${tab}`) {
+      window.location.hash = `#${tab}`
+    }
+  }, [tab])
+
+  useEffect(() => {
+    const onHash = () => setTab(readTabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [sales, setSales] = useState<Sale[]>([])

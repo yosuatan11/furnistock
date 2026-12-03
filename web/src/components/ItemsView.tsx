@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { FileSpreadsheet, Plus, Search, Tags, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, Plus, RotateCcw, Search, Tags, Trash2 } from 'lucide-react'
 import { api, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
 
 interface ItemsViewProps {
@@ -297,6 +297,20 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('')
+                setCatFilter('all')
+                onRefresh()
+                onToast('List barang di-reset')
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D5DCE6] rounded-lg text-[12.5px] font-medium bg-white text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
+              title="Reset pencarian, filter & muat ulang list"
+            >
+              <RotateCcw size={13} />
+              Reset List
+            </button>
           </div>
           <span className="text-[12px] text-[#8892A2]">{filtered.length} model barang</span>
         </div>
