@@ -3,4 +3,5 @@ furnistock.db
 furnistock.db-shm
 furnistock.db-wal
 web/node_modules/
+web/test-results/
 *.log
