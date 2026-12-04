@@ -76,6 +76,8 @@ func NewRouter(s store.Store) http.Handler {
 			r.Delete("/expense-categories/{id}", h.deleteExpenseCategory)
 
 			// Phase 4: Reports, Excel Export & Backup
+			r.Get("/dashboard", h.getDashboardData)
+			r.Put("/dashboard/target", h.setMonthlyTarget)
 			r.Get("/reports/daily", h.getDailyReport)
 			r.Get("/reports/monthly", h.getMonthlyReport)
 			r.Get("/export/items.xlsx", h.exportItemsXLSX)

@@ -265,6 +265,57 @@ type MonthlyReport struct {
 	ByCategory    []CategorySales `json:"by_category"`
 }
 
+type MonthlyTrendPoint struct {
+	Month       string `json:"month"`
+	Label       string `json:"label"`
+	StockInQty  int    `json:"stock_in_qty"`
+	StockOutQty int    `json:"stock_out_qty"`
+	SalesAmount int64  `json:"sales_amount"`
+}
+
+type TopProductItem struct {
+	VariantID   int64  `json:"variant_id"`
+	ProductName string `json:"product_name"`
+	VariantName string `json:"variant_name"`
+	Code        string `json:"code"`
+	QtySold     int    `json:"qty_sold"`
+	TotalSales  int64  `json:"total_sales"`
+}
+
+type RecentActivityItem struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"` // "stock_in" | "stock_out" | "sale" | "dp" | "settlement"
+	Title     string `json:"title"`
+	Subtitle  string `json:"subtitle"`
+	TimeLabel string `json:"time_label"`
+	SortAt    string `json:"-"`
+}
+
+type DashboardData struct {
+	Date               string               `json:"date"`
+	Month              string               `json:"month"`
+	TodaySales         int64                `json:"today_sales"`
+	TodayInvoiceCount  int                  `json:"today_invoice_count"`
+	TodayGrossProfit   int64                `json:"today_gross_profit"`
+	YesterdaySales     int64                `json:"yesterday_sales"`
+	MonthSales         int64                `json:"month_sales"`
+	MonthInvoiceCount  int                  `json:"month_invoice_count"`
+	MonthlyTarget      int64                `json:"monthly_target"`
+	TotalStockValue    int64                `json:"total_stock_value"`
+	TotalStockUnits    int                  `json:"total_stock_units"`
+	TotalProductCount  int                  `json:"total_product_count"`
+	TotalReceivable    int64                `json:"total_receivable"`
+	ReceivableCount    int                  `json:"receivable_count"`
+	LowStockCount      int                  `json:"low_stock_count"`
+	TodayCash          int64                `json:"today_cash"`
+	TodayTransfer      int64                `json:"today_transfer"`
+	TodayQRIS          int64                `json:"today_qris"`
+	TodayExpenses      int64                `json:"today_expenses"`
+	MonthlyTrend       []MonthlyTrendPoint  `json:"monthly_trend"`
+	TopProducts        []TopProductItem     `json:"top_products"`
+	RecentActivities   []RecentActivityItem `json:"recent_activities"`
+}
+
 type Store interface {
 	// Auth & Users
 	Authenticate(ctx context.Context, username, password string) (User, string, error)
@@ -306,6 +357,8 @@ type Store interface {
 	// Reports & Backup (Phase 4)
 	GetDailyReport(ctx context.Context, date string) (DailyReport, error)
 	GetMonthlyReport(ctx context.Context, month string) (MonthlyReport, error)
+	GetDashboardData(ctx context.Context, date, month string, isOwner bool) (DashboardData, error)
+	SetMonthlyTarget(ctx context.Context, target int64) (int64, error)
 
 	BackupPath() string
 	Close() error

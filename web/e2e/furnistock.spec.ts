@@ -5,16 +5,20 @@ async function login(page: Page, username: string, password: string) {
   await page.locator('#login-u').fill(username)
   await page.locator('#login-p').fill(password)
   await page.getByRole('button', { name: 'Masuk' }).click()
-  await expect(page.getByRole('heading', { name: 'Ringkasan Toko' })).toBeVisible()
+  await expect(page.locator('header')).toContainText('Ringkasan Toko')
 }
 
 test.describe('FurniStock E2E (Headless Chromium)', () => {
   test('TC-01: Login Owner & Dashboard Ringkasan Bento', async ({ page }) => {
     await login(page, 'admin', 'furnistock123')
-    await expect(page.getByText('Omzet Hari Ini', { exact: true })).toBeVisible()
-    await expect(page.getByText('Omzet Bulan Ini', { exact: true })).toBeVisible()
-    await expect(page.getByText('Piutang Belum Lunas', { exact: true })).toBeVisible()
-    await expect(page.getByText('Peringatan Stok Menipis', { exact: true })).toBeVisible()
+    await expect(page.getByText('Penjualan Hari Ini', { exact: true })).toBeVisible()
+    await expect(page.getByText('Total Nilai Stok', { exact: true })).toBeVisible()
+    await expect(page.getByText('Piutang & Stok Menipis', { exact: true })).toBeVisible()
+    await expect(page.getByText('Statistik Penjualan & Stok', { exact: true })).toBeVisible()
+    await expect(page.getByText('Target Penjualan Bulan Ini', { exact: true })).toBeVisible()
+    await expect(page.getByText('Aktivitas Terbaru', { exact: true })).toBeVisible()
+    await expect(page.getByText('Barang Terlaris', { exact: true })).toBeVisible()
+    await expect(page.getByText('Peringatan & Piutang', { exact: true })).toBeVisible()
   })
 
   test('TC-02: Kelola Kategori & Proteksi Hapus Kategori Terpakai', async ({ page }) => {

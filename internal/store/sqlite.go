@@ -175,6 +175,11 @@ CREATE TABLE IF NOT EXISTS expense_categories (
 	deleted_at TEXT,
 	created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS settings (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
 `
 	_, err := s.db.Exec(schema)
 	if err != nil {

@@ -394,12 +394,14 @@ export default function App() {
         <main className="flex-1 min-w-0">
           {tab === 'dashboard' && (
             <DashboardView
+              userName={user.display_name}
               products={products}
               sales={sales}
               receivables={receivables}
               isOwner={isOwner}
               lang={lang}
               onNavigate={(t) => setTab(t)}
+              onToast={showToast}
             />
           )}
 

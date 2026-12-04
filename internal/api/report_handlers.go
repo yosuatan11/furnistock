@@ -1,12 +1,46 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"time"
 )
+
+func (h *Handler) getDashboardData(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	date := r.URL.Query().Get("date")
+	month := r.URL.Query().Get("month")
+	data, err := h.store.GetDashboardData(r.Context(), date, month, u.Role == "owner")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, data)
+}
+
+func (h *Handler) setMonthlyTarget(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if u.Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "khusus owner"})
+		return
+	}
+	var body struct {
+		Target int64 `json:"target"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	target, err := h.store.SetMonthlyTarget(r.Context(), body.Target)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"monthly_target": target})
+}
 
 func (h *Handler) getDailyReport(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)

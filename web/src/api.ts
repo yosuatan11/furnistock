@@ -251,6 +251,15 @@ export const api = {
   listStockMovements: (variantId: number) =>
     request<StockMovement[]>(`/api/variants/${variantId}/movements`),
 
+  getDashboard: (date: string, month: string) =>
+    request<DashboardData>(
+      `/api/dashboard?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`
+    ),
+  setMonthlyTarget: (target: number) =>
+    request<{ monthly_target: number }>('/api/dashboard/target', {
+      method: 'PUT',
+      body: JSON.stringify({ target }),
+    }),
   getDailyReport: (date: string) =>
     request<DailyReport>(`/api/reports/daily?date=${encodeURIComponent(date)}`),
   getMonthlyReport: (month: string) =>
@@ -315,4 +324,54 @@ export interface MonthlyReport {
   total_expenses: number
   net_profit: number
   by_category: CategorySales[]
+}
+
+export interface MonthlyTrendPoint {
+  month: string
+  label: string
+  stock_in_qty: number
+  stock_out_qty: number
+  sales_amount: number
+}
+
+export interface TopProductItem {
+  variant_id: number
+  product_name: string
+  variant_name: string
+  code: string
+  qty_sold: number
+  total_sales: number
+}
+
+export interface RecentActivityItem {
+  id: string
+  kind: 'stock_in' | 'stock_out' | 'sale' | 'dp' | 'settlement'
+  title: string
+  subtitle: string
+  time_label: string
+}
+
+export interface DashboardData {
+  date: string
+  month: string
+  today_sales: number
+  today_invoice_count: number
+  today_gross_profit: number
+  yesterday_sales: number
+  month_sales: number
+  month_invoice_count: number
+  monthly_target: number
+  total_stock_value: number
+  total_stock_units: number
+  total_product_count: number
+  total_receivable: number
+  receivable_count: number
+  low_stock_count: number
+  today_cash: number
+  today_transfer: number
+  today_qris: number
+  today_expenses: number
+  monthly_trend: MonthlyTrendPoint[]
+  top_products: TopProductItem[]
+  recent_activities: RecentActivityItem[]
 }
