@@ -34,6 +34,17 @@ func main() {
 	r := chi.NewRouter()
 	r.Mount("/", api.NewRouter(st))
 
+	serveManual := func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `inline; filename="USER_MANUAL_FURNISTOCK.pdf"`)
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(furnistock.OwnerManualPDF)
+	}
+	r.Get("/manual", serveManual)
+	r.Get("/manual.pdf", serveManual)
+	r.Get("/docs/USER_MANUAL_FURNISTOCK.pdf", serveManual)
+
 	distFS, err := fs.Sub(furnistock.WebDist, "web/dist")
 	if err != nil {
 		log.Fatalf("gagal membuka embedded web/dist: %v", err)
