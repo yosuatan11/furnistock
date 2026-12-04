@@ -204,7 +204,15 @@ func (s *SQLiteStore) seedIfEmpty() error {
 	if err := s.seedExpenseCategoriesIfEmpty(); err != nil {
 		return err
 	}
-	return s.seedProductsIfEmpty()
+	var seeded string
+	if err := s.db.QueryRow("SELECT value FROM settings WHERE key = 'seeded'").Scan(&seeded); err == nil && seeded == "1" {
+		return nil
+	}
+	if err := s.seedProductsIfEmpty(); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES ('seeded', '1')`)
+	return err
 }
 
 func (s *SQLiteStore) seedExpenseCategoriesIfEmpty() error {

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FurniStock — Icy Sky Glassmorphism Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./glass.css" />
+</head>
+<body>
+  <div class="workspace-frame">
+    <!-- Slim Floating Glass Rail -->
+    <aside class="mini-rail" aria-label="Quick Rail">
+      <div class="rail-top">
+        <div class="avatar-circle" title="Yosua · Owner">YO</div>
+        <span class="rail-sect-lbl">MENU</span>
+        <button type="button" class="rail-btn active" data-view="dashboard" title="Ringkasan">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+        </button>
+        <button type="button" class="rail-btn" data-view="sales" title="Penjualan">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+        </button>
+        <button type="button" class="rail-btn" data-view="items" title="Data Barang">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        </button>
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <span class="rail-sect-lbl">STAF</span>
+        <div class="staff-dot" title="Siti (Kasir)">ST</div>
+        <div class="staff-dot" title="Budi (Gudang)">BD</div>
+      </div>
+    </aside>
+
+    <!-- Main Frosted Glass Window -->
+    <div class="app-window">
+      <!-- Inner Frosted Sidebar -->
+      <aside class="sidebar">
+        <div>
+          <div class="brand">
+            <span class="brand-mark">F</span>
+            <span>FurniStock</span>
+          </div>
+
+          <div class="side-group-lbl">UTAMA</div>
+          <button type="button" class="nav-item active" data-view="dashboard">
+            <span class="nav-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+              Ringkasan
+            </span>
+          </button>
+          <div class="sub-tree">
+            <button type="button" class="sub-link active" data-view="dashboard">Performa Toko</button>
+            <button type="button" class="sub-link" data-view="dashboard">Statistik Bulanan</button>
+            <button type="button" class="sub-link" data-view="dashboard">Target Omzet</button>
+          </div>
+
+          <button type="button" class="nav-item" data-view="sales">
+            <span class="nav-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+              Penjualan
+            </span>
+            <span class="badge-red">3</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="items">
+            <span class="nav-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              Data Barang
+            </span>
+          </button>
+        </div>
+
+        <div>
+          <div class="side-group-lbl">AKTIVITAS STAF</div>
+          <div class="staff-item"><span class="staff-dot">YO</span> Yosua · Owner</div>
+          <div class="staff-item"><span class="staff-dot">ST</span> Siti · Kasir</div>
+          <div class="staff-item"><span class="staff-dot">BD</span> Budi · Gudang</div>
+        </div>
+      </aside>
+
+      <!-- Main Content Pane -->
+      <main class="content-pane">
+        <div class="search-bar">
+          <div class="search-pill">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" placeholder="Cari barang, nomor nota, atau pelanggan..." />
+          </div>
+          <button type="button" class="btn-cta" data-view="sales">+ Penjualan Baru</button>
+        </div>
+
+        <!-- VIEW 1: DASHBOARD -->
+        <section class="view-panel active" id="view-dashboard">
+          <!-- Row 1: Greeting + 2 KPI Sparkline Cards -->
+          <div class="top-bento">
+            <div class="glass-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="greet-orb">FS</div>
+                <div style="font-size:17px; font-weight:800;">Halo, Yosua</div>
+                <div style="font-size:12px; color:var(--ink-3); margin-top:3px;">2 piutang &amp; 2 stok menipis menunggu</div>
+              </div>
+              <div style="font-size:11.5px; color:var(--primary); font-weight:700; margin-top:10px;">
+                Target Bulan Ini: 71.3% tercapai →
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="kpi-upper">Penjualan Hari Ini</div>
+              <div class="kpi-body">
+                <p class="kpi-num tabular">Rp 13,0jt</p>
+                <svg width="86" height="32" viewBox="0 0 86 32" fill="none">
+                  <path d="M2 26 C14 25, 20 14, 30 18 C40 22, 48 10, 60 12 C70 14, 76 5, 84 4" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="kpi-sub-row">
+                <span>3 nota · Laba Rp 3,6jt</span>
+                <span class="tabular" style="color:var(--green); font-weight:700;">+35,0%</span>
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="kpi-upper">Piutang Aktif</div>
+              <div class="kpi-body">
+                <p class="kpi-num tabular">Rp 5,0jt</p>
+                <svg width="86" height="32" viewBox="0 0 86 32" fill="none">
+                  <path d="M2 10 C15 8, 22 22, 34 15 C46 8, 54 24, 66 16 C74 11, 79 20, 84 24" stroke="#d97706" stroke-width="2.4" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="kpi-sub-row">
+                <span>2 nota belum lunas</span>
+                <span class="tabular" style="color:var(--amber); font-weight:700;">2 stok ≤ 2</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Frosted Table (Piutang & Nota Terbaru) -->
+          <div class="glass-card">
+            <div class="card-head">
+              <h2 class="card-upper-title">Nota Penjualan &amp; Piutang Aktif</h2>
+              <button type="button" class="link-subtle" data-view="sales">Lihat semua ›</button>
+            </div>
+            <table class="frosted-table">
+              <thead>
+                <tr>
+                  <th>Pelanggan</th>
+                  <th>Tanggal</th>
+                  <th>Status</th>
+                  <th>Total Nota</th>
+                  <th>Sisa Piutang</th>
+                </tr>
+              </thead>
+              <tbody class="tabular">
+                <tr>
+                  <td><strong>Ibu Maya Sari</strong></td>
+                  <td style="color:var(--ink-3);">04 Des 2026</td>
+                  <td><span class="pill-badge pill-amber">DP / Cicilan</span></td>
+                  <td>Rp 5.500.000</td>
+                  <td style="color:var(--amber); font-weight:700;">Rp 3.500.000</td>
+                </tr>
+                <tr>
+                  <td><strong>Pak Hendra</strong></td>
+                  <td style="color:var(--ink-3);">04 Des 2026</td>
+                  <td><span class="pill-badge pill-green">Lunas</span></td>
+                  <td>Rp 4.200.000</td>
+                  <td style="color:var(--ink-3);">Rp 0</td>
+                </tr>
+                <tr>
+                  <td><strong>Toko Berkah Jaya</strong></td>
+                  <td style="color:var(--ink-3);">03 Des 2026</td>
+                  <td><span class="pill-badge pill-blue">Kredit</span></td>
+                  <td>Rp 2.600.000</td>
+                  <td style="color:var(--amber); font-weight:700;">Rp 1.500.000</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Row 3: Bottom 2-Column Bento -->
+          <div class="bot-split">
+            <div class="glass-card">
+              <div class="card-head">
+                <h2 class="card-upper-title">Aktivitas Terbaru</h2>
+                <button type="button" class="link-subtle">Semua ›</button>
+              </div>
+              <div class="act-row">
+                <div style="font-size:12.5px; font-weight:700;">Stok Masuk · Comforta 160×200</div>
+                <div style="font-size:11.5px; color:var(--ink-3); margin-top:2px;">+2 unit dari supplier · 09:25 WIB</div>
+              </div>
+              <div class="act-row">
+                <div style="font-size:12.5px; font-weight:700;">Pelunasan · Meja Makan Jati</div>
+                <div style="font-size:11.5px; color:var(--ink-3); margin-top:2px;">Transfer Bank Rp 3.300.000 · 11:40 WIB</div>
+              </div>
+              <div class="act-row">
+                <div style="font-size:12.5px; font-weight:700;">DP Sofa L · Ibu Maya Sari</div>
+                <div style="font-size:11.5px; color:var(--ink-3); margin-top:2px;">QRIS Rp 2.000.000 · 13:15 WIB</div>
+              </div>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-head">
+                <h2 class="card-upper-title">Penjualan per Kategori</h2>
+                <button type="button" class="link-subtle">Detail ›</button>
+              </div>
+              <div class="bar-row">
+                <span style="width:82px; font-weight:600;">Springbed</span>
+                <div class="mini-track"><div class="mini-fill" style="width:82%;"></div></div>
+                <strong class="tabular" style="width:68px; text-align:right;">Rp 18,4jt</strong>
+              </div>
+              <div class="bar-row">
+                <span style="width:82px; font-weight:600;">Sofa</span>
+                <div class="mini-track"><div class="mini-fill" style="width:64%;"></div></div>
+                <strong class="tabular" style="width:68px; text-align:right;">Rp 14,2jt</strong>
+              </div>
+              <div class="bar-row">
+                <span style="width:82px; font-weight:600;">Lemari</span>
+                <div class="mini-track"><div class="mini-fill" style="width:45%;"></div></div>
+                <strong class="tabular" style="width:68px; text-align:right;">Rp 9,8jt</strong>
+              </div>
+              <div class="bar-row">
+                <span style="width:82px; font-weight:600;">Meja Makan</span>
+                <div class="mini-track"><div class="mini-fill" style="width:30%;"></div></div>
+                <strong class="tabular" style="width:68px; text-align:right;">Rp 6,5jt</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: SALES -->
+        <section class="view-panel" id="view-sales">
+          <div class="glass-card">
+            <div class="card-head">
+              <h2 class="card-upper-title">Kasir / Penjualan Cepat</h2>
+            </div>
+            <p style="font-size:13px; color:var(--ink-2); margin:0;">
+              Tampilan POS &amp; Split Payment dalam container Icy Sky Frosted Glass.
+            </p>
+          </div>
+        </section>
+
+        <!-- VIEW 3: ITEMS -->
+        <section class="view-panel" id="view-items">
+          <div class="glass-card">
+            <div class="card-head">
+              <h2 class="card-upper-title">Data Barang &amp; Stok Gudang</h2>
+            </div>
+            <p style="font-size:13px; color:var(--ink-2); margin:0;">
+              Tabel varian barang, HPP Moving Average, dan peringatan stok menipis.
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-view');
+        if (!target) return;
+        document.querySelectorAll('.rail-btn, .nav-item').forEach((el) => {
+          el.classList.toggle('active', el.getAttribute('data-view') === target);
+        });
+        document.querySelectorAll('.view-panel').forEach((p) => {
+          p.classList.toggle('active', p.id === 'view-' + target);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
