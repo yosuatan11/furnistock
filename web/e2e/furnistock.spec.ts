@@ -259,7 +259,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await expect(page.locator('header')).toContainText('Data Barang & Stok')
 
     // Switch bahasa ID -> EN & cek persistensi setelah reload
-    await page.getByRole('button', { name: 'ID', exact: true }).click()
+    await page.getByRole('button', { name: 'Switch to English' }).click()
     await expect(page.locator('header')).toContainText('Items & Inventory')
     await page.reload()
     await expect(page.locator('header')).toContainText('Items & Inventory')
@@ -271,7 +271,7 @@ test.describe('FurniStock E2E (Headless Chromium)', () => {
     await expect(page.locator('.md\\:hidden').getByRole('button', { name: '+ Masuk' }).first()).toBeVisible()
 
     // Kembalikan ke ID
-    await page.getByRole('button', { name: 'EN', exact: true }).click()
+    await page.getByRole('button', { name: 'Ganti ke Bahasa Indonesia' }).click()
     await expect(page.locator('header')).toContainText('Data Barang & Stok')
   })
 

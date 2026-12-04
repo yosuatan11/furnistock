@@ -158,4 +158,12 @@
   - Tambah toggle **Aktif | Arsip** di [ItemsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ItemsView.tsx) untuk melihat varian yang diarsipkan dan tombol **Pulihkan**.
 - [ ] **Toast Tidak Menutupi Judul di HP**: Posisikan toast di `top-[68px]` (di bawah sticky header, dengan `pointer-events-none`) atau `bottom-20` di HP agar judul halaman tidak pernah tertutup.
 - [ ] **Filter Tanggal/Bulan Laporan di HP**: Ubah input tanggal & bulan di [ReportsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ReportsView.tsx) menjadi `w-full sm:w-auto` agar `"Desember 2026"` tidak terpotong di layar HP.
-- [ ] Verifikasi `go test -v ./...`, `npm run test:e2e`, build, deploy & push ke GitHub.
+- [x] Verifikasi `go test -v ./...`, `npm run test:e2e` (**12/12 PASS**), build, deploy & push ke GitHub.
+
+---
+
+## Tahap 14 — Polish Tampilan Mobile *(Selesai)*
+- [x] **Header Mobile Lebih Jelas**: Tambahkan `aria-label` + label responsif pada tombol kunci & keluar tanpa memotong judul halaman sticky di layar `320px–390px`.
+- [x] **Dashboard Mobile**: Susun `Laba Bersih` & rincian unit kategori di baris terpisah (`block sm:inline`) agar angka Rupiah tidak terpotong di tengah baris pada layar HP.
+- [x] **Tombol Laporan Mobile** ([ReportsView.tsx](file:///home/ubuntu/projects/orca-test/furnistock/web/src/components/ReportsView.tsx)): Buat tombol `Export Laporan (.xlsx)` & `Backup DB` sejajar penuh (`flex-1 sm:flex-initial`) di layar HP.
+- [x] Verifikasi ulang di Playwright mobile viewport (`390×844`), build, deploy & push ke GitHub.

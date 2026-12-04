@@ -259,16 +259,17 @@ export default function App() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleLang}
+              aria-label={lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
               title={lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
               className="px-2.5 h-9 rounded-full border border-[#E8ECF2] bg-white text-xs font-bold text-[#4B5563] hover:bg-[#F8FAFC] cursor-pointer"
             >
               {lang.toUpperCase()}
             </button>
-            <div className="flex items-center gap-2.5 px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E8ECF2]">
+            <div className="flex items-center gap-2 px-2 sm:px-2.5 py-1 rounded-full bg-[#F8FAFC] border border-[#E8ECF2]">
               <span className="w-7 h-7 rounded-full bg-[#1E293B] text-white grid place-items-center text-xs font-bold">
                 {user.display_name.slice(0, 2).toUpperCase()}
               </span>
@@ -284,18 +285,22 @@ export default function App() {
                 setNewPw('')
                 setPwOpen(true)
               }}
+              aria-label={t.change_password}
               title={t.change_password}
-              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#5B6472] hover:text-[#2584E8] cursor-pointer"
+              className="h-9 px-2.5 sm:px-3 rounded-full border border-[#E8ECF2] bg-white inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6472] hover:text-[#2584E8] cursor-pointer"
             >
               <KeyRound size={15} />
+              <span className="hidden md:inline">{t.change_password}</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
+              aria-label={t.logout}
               title={t.logout}
-              className="w-9 h-9 rounded-full border border-[#E8ECF2] bg-white grid place-items-center text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
+              className="h-9 px-2.5 sm:px-3 rounded-full border border-[#E8ECF2] bg-white inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
             >
               <LogOut size={15} />
+              <span className="hidden md:inline">{t.logout}</span>
             </button>
           </div>
         </div>

@@ -91,14 +91,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
             onClick={() =>
               onToast(lang === 'id' ? 'File Excel sedang diunduh...' : 'Downloading Excel file...')
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold no-underline"
+            className="flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold no-underline"
           >
             <FileSpreadsheet size={14} />
             {t.reports_export}
           </a>
           <a
             href="/api/backup"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#8A94A6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
+            className="flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#8A94A6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
           >
             <Database size={14} className="text-[#4B5563]" />
             {t.reports_backup}

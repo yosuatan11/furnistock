@@ -150,9 +150,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </div>
             <div className="text-xs text-[#16A34A] font-medium mt-0.5 tabular">
-              {t.dash_net_profit}:{' '}
+              <span className="block sm:inline">{t.dash_net_profit}: </span>
               {monthly ? (
-                rp(monthly.net_profit)
+                <span className="font-semibold">{rp(monthly.net_profit)}</span>
               ) : (
                 <span className="inline-block h-3.5 w-20 rounded bg-[#E8ECF2] animate-pulse align-middle" />
               )}
@@ -313,8 +313,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="text-[14px] font-bold text-[#2584E8] tabular mt-0.5">
                   {rp(c.total_sales)}
                 </div>
-                <div className="text-xs text-[#5B6472] tabular">
-                  {c.qty_sold} unit · Laba {rp(c.gross_profit)}
+                <div className="text-xs text-[#5B6472] tabular space-y-0.5 sm:space-y-0">
+                  <span className="block sm:inline">{c.qty_sold} unit</span>
+                  <span className="hidden sm:inline"> · </span>
+                  <span className="block sm:inline text-[#16A34A] font-medium">
+                    Laba {rp(c.gross_profit)}
+                  </span>
                 </div>
               </div>
             ))}
