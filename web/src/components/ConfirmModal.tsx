@@ -1,4 +1,5 @@
 import React from 'react'
+import { Spinner } from './Spinner'
 
 interface ConfirmModalProps {
   open: boolean
@@ -46,7 +47,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 : 'bg-gradient-to-br from-[#1E63C6] to-[#154FA6]'
             }`}
           >
-            {loading ? 'Memproses...' : confirmLabel}
+            {loading ? (<span className="inline-flex items-center gap-1.5"><Spinner /> Memproses…</span>) : confirmLabel}
           </button>
         </div>
       </div>

@@ -123,21 +123,23 @@ type RecordStockInput struct {
 }
 
 type Sale struct {
-	ID           int64         `json:"id"`
-	InvoiceNo    string        `json:"invoice_no"`
-	SaleDate     string        `json:"sale_date"`
-	CustomerName string        `json:"customer_name"`
-	TotalAmount  int64         `json:"total_amount"`
-	TotalCost    int64         `json:"total_cost"`
-	GrossProfit  int64         `json:"gross_profit"`
-	PaidAmount   int64         `json:"paid_amount"`
-	Remaining    int64         `json:"remaining"`
-	Status       string        `json:"status"` // "paid" | "partial" | "credit" | "void"
-	Notes        string        `json:"notes"`
-	CreatedBy    string        `json:"created_by"`
-	CreatedAt    string        `json:"created_at"`
-	Items        []SaleItem    `json:"items"`
-	Payments     []SalePayment `json:"payments"`
+	ID            int64         `json:"id"`
+	InvoiceNo     string        `json:"invoice_no"`
+	SaleDate      string        `json:"sale_date"`
+	CustomerName  string        `json:"customer_name"`
+	CustomerPhone string        `json:"customer_phone"`
+	DueDate       string        `json:"due_date"`
+	TotalAmount   int64         `json:"total_amount"`
+	TotalCost     int64         `json:"total_cost"`
+	GrossProfit   int64         `json:"gross_profit"`
+	PaidAmount    int64         `json:"paid_amount"`
+	Remaining     int64         `json:"remaining"`
+	Status        string        `json:"status"` // "paid" | "partial" | "credit" | "void"
+	Notes         string        `json:"notes"`
+	CreatedBy     string        `json:"created_by"`
+	CreatedAt     string        `json:"created_at"`
+	Items         []SaleItem    `json:"items"`
+	Payments      []SalePayment `json:"payments"`
 }
 
 type SaleItem struct {
@@ -182,12 +184,14 @@ type CreateSalePaymentInput struct {
 }
 
 type CreateSaleInput struct {
-	SaleDate     string                   `json:"sale_date"`
-	CustomerName string                   `json:"customer_name"`
-	Notes        string                   `json:"notes"`
-	Items        []CreateSaleItemInput    `json:"items"`
-	Payments     []CreateSalePaymentInput `json:"payments"`
-	CreatedBy    string                   `json:"-"`
+	SaleDate      string                   `json:"sale_date"`
+	CustomerName  string                   `json:"customer_name"`
+	CustomerPhone string                   `json:"customer_phone"`
+	DueDate       string                   `json:"due_date"`
+	Notes         string                   `json:"notes"`
+	Items         []CreateSaleItemInput    `json:"items"`
+	Payments      []CreateSalePaymentInput `json:"payments"`
+	CreatedBy     string                   `json:"-"`
 }
 
 type AddPaymentInput struct {
@@ -292,28 +296,28 @@ type RecentActivityItem struct {
 }
 
 type DashboardData struct {
-	Date               string               `json:"date"`
-	Month              string               `json:"month"`
-	TodaySales         int64                `json:"today_sales"`
-	TodayInvoiceCount  int                  `json:"today_invoice_count"`
-	TodayGrossProfit   int64                `json:"today_gross_profit"`
-	YesterdaySales     int64                `json:"yesterday_sales"`
-	MonthSales         int64                `json:"month_sales"`
-	MonthInvoiceCount  int                  `json:"month_invoice_count"`
-	MonthlyTarget      int64                `json:"monthly_target"`
-	TotalStockValue    int64                `json:"total_stock_value"`
-	TotalStockUnits    int                  `json:"total_stock_units"`
-	TotalProductCount  int                  `json:"total_product_count"`
-	TotalReceivable    int64                `json:"total_receivable"`
-	ReceivableCount    int                  `json:"receivable_count"`
-	LowStockCount      int                  `json:"low_stock_count"`
-	TodayCash          int64                `json:"today_cash"`
-	TodayTransfer      int64                `json:"today_transfer"`
-	TodayQRIS          int64                `json:"today_qris"`
-	TodayExpenses      int64                `json:"today_expenses"`
-	MonthlyTrend       []MonthlyTrendPoint  `json:"monthly_trend"`
-	TopProducts        []TopProductItem     `json:"top_products"`
-	RecentActivities   []RecentActivityItem `json:"recent_activities"`
+	Date              string               `json:"date"`
+	Month             string               `json:"month"`
+	TodaySales        int64                `json:"today_sales"`
+	TodayInvoiceCount int                  `json:"today_invoice_count"`
+	TodayGrossProfit  int64                `json:"today_gross_profit"`
+	YesterdaySales    int64                `json:"yesterday_sales"`
+	MonthSales        int64                `json:"month_sales"`
+	MonthInvoiceCount int                  `json:"month_invoice_count"`
+	MonthlyTarget     int64                `json:"monthly_target"`
+	TotalStockValue   int64                `json:"total_stock_value"`
+	TotalStockUnits   int                  `json:"total_stock_units"`
+	TotalProductCount int                  `json:"total_product_count"`
+	TotalReceivable   int64                `json:"total_receivable"`
+	ReceivableCount   int                  `json:"receivable_count"`
+	LowStockCount     int                  `json:"low_stock_count"`
+	TodayCash         int64                `json:"today_cash"`
+	TodayTransfer     int64                `json:"today_transfer"`
+	TodayQRIS         int64                `json:"today_qris"`
+	TodayExpenses     int64                `json:"today_expenses"`
+	MonthlyTrend      []MonthlyTrendPoint  `json:"monthly_trend"`
+	TopProducts       []TopProductItem     `json:"top_products"`
+	RecentActivities  []RecentActivityItem `json:"recent_activities"`
 }
 
 type Store interface {

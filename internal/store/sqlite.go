@@ -117,6 +117,8 @@ CREATE TABLE IF NOT EXISTS sales (
 	invoice_no TEXT NOT NULL UNIQUE,
 	sale_date TEXT NOT NULL,
 	customer_name TEXT NOT NULL DEFAULT 'Pelanggan Umum',
+	customer_phone TEXT NOT NULL DEFAULT '',
+	due_date TEXT NOT NULL DEFAULT '',
 	total_amount INTEGER NOT NULL DEFAULT 0,
 	total_cost INTEGER NOT NULL DEFAULT 0,
 	gross_profit INTEGER NOT NULL DEFAULT 0,
@@ -189,6 +191,14 @@ CREATE TABLE IF NOT EXISTS settings (
 	if _, err := s.db.Exec(`ALTER TABLE product_variants ADD COLUMN deleted_at TEXT`); err != nil {
 		if !strings.Contains(err.Error(), "duplicate column") {
 			return err
+		}
+	}
+	// Nomor HP pembeli + jatuh tempo piutang (untuk pengingat WA)
+	for _, col := range []string{"customer_phone", "due_date"} {
+		if _, err := s.db.Exec(`ALTER TABLE sales ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil {
+			if !strings.Contains(err.Error(), "duplicate column") {
+				return err
+			}
 		}
 	}
 	return nil

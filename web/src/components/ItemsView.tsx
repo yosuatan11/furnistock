@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FileSpreadsheet, Pencil, Plus, RotateCcw, Search, Tags, Trash2, X } from 'lucide-react'
 import { api, fmtNum, parseNum, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
+import { SavingLabel } from './Spinner'
+import { registerDirty } from '../dirty'
 
 interface ItemsViewProps {
   products: Product[]
@@ -14,6 +16,7 @@ interface ItemsViewProps {
   onVariantDeleted?: (variantId: number) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
+  onError?: (msg: string) => void
 }
 
 const UNITS = ['Unit', 'Set', 'Pcs']
@@ -28,6 +31,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   onVariantDeleted,
   onRefresh,
   onToast,
+  onError,
 }) => {
   const t = dict[lang]
   const [search, setSearch] = useState('')
@@ -70,6 +74,13 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   const [viewMode, setViewMode] = useState<'active' | 'archive'>('active')
   const [archivedRows, setArchivedRows] = useState<ProductVariant[]>([])
   const [archiveLoading, setArchiveLoading] = useState(false)
+  const dirtyRef = useRef(false)
+  const [pendingClose, setPendingClose] = useState<(() => void) | null>(null)
+  useEffect(() => registerDirty('items', () => dirtyRef.current), [])
+  const closeGuarded = (close: () => void) => {
+    if (dirtyRef.current) setPendingClose(() => close)
+    else close()
+  }
 
   const openArchive = async () => {
     setViewMode('archive')
@@ -78,7 +89,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       const list = await api.listArchivedVariants()
       setArchivedRows(list)
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Gagal memuat arsip barang')
+      (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal memuat arsip barang')
     } finally {
       setArchiveLoading(false)
     }
@@ -92,7 +103,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       const list = await api.listStockMovements(v.id)
       setHistoryRows(list)
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Gagal memuat kartu stok')
+      (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal memuat kartu stok')
     } finally {
       setHistoryLoading(false)
     }
@@ -127,6 +138,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     setFormInit(0)
     setFormErr('')
     setAddOpen(true)
+    dirtyRef.current = false
   }
 
   const openAddVariant = (p: Product) => {
@@ -138,10 +150,12 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     setFormInit(0)
     setFormErr('')
     setAddOpen(true)
+    dirtyRef.current = false
   }
 
   const openEdit = (v: ProductVariant) => {
     setEditTarget(v)
+    dirtyRef.current = false
     setFormName(v.product_name || '')
     setFormCat(v.category || 'Springbed')
     setFormBrand(v.brand || '')
@@ -154,6 +168,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
 
   const openStock = (v: ProductVariant, type: 'in' | 'out') => {
     setStockTarget({ v, type })
+    dirtyRef.current = false
     setMovQty(1)
     setMovCost(v.cost_price)
     setMovUpdateCost(true)
@@ -196,6 +211,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         onProductCreated?.(createdP)
         onToast(`Barang ${formName} ditambahkan`)
       }
+      dirtyRef.current = false
       setAddOpen(false)
       void onRefresh()
     } catch (err) {
@@ -224,6 +240,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       })
       onVariantSaved?.(updated)
       onToast(`Data ${editTarget.code} diperbarui`)
+      dirtyRef.current = false
       setEditTarget(null)
       void onRefresh()
     } catch (err) {
@@ -256,6 +273,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           ? `Stok masuk +${movQty} (${stockTarget.v.code})`
           : `Stok keluar -${movQty} (${stockTarget.v.code})`
       )
+      dirtyRef.current = false
       setStockTarget(null)
       void onRefresh()
     } catch (err) {
@@ -428,7 +446,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                                   onToast(`Barang ${v.code} dipulihkan`)
                                   void onRefresh()
                                 } catch (err) {
-                                  onToast(err instanceof Error ? err.message : 'Gagal memulihkan')
+                                  (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal memulihkan')
                                 }
                               }}
                               className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
@@ -462,7 +480,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             onToast(`Barang ${v.code} dipulihkan`)
                             void onRefresh()
                           } catch (err) {
-                            onToast(err instanceof Error ? err.message : 'Gagal memulihkan')
+                            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal memulihkan')
                           }
                         }}
                         className="px-3 py-1.5 rounded-lg border border-[#8A94A6] bg-white text-xs font-semibold text-[#16A34A] cursor-pointer shrink-0"
@@ -734,7 +752,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* Modal Tambah Barang / Jenis */}
       {addOpen && (
         <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5 max-h-[90vh] overflow-y-auto">
+          <div onChange={() => { dirtyRef.current = true }} className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5 max-h-[90vh] overflow-y-auto">
             <h2 className="text-[16px] font-bold mb-1">
               {addParent ? `Tambah Jenis — ${addParent.name}` : 'Tambah Barang Baru'}
             </h2>
@@ -864,7 +882,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             <div className="flex justify-end gap-2 mt-5">
               <button
                 type="button"
-                onClick={() => setAddOpen(false)}
+                onClick={() => closeGuarded(() => setAddOpen(false))}
                 className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
@@ -875,7 +893,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 onClick={handleSaveNew}
                 className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold disabled:opacity-50 cursor-pointer"
               >
-                {saving ? 'Menyimpan...' : 'Simpan'}
+                <SavingLabel saving={saving} label="Simpan" />
               </button>
             </div>
           </div>
@@ -885,7 +903,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* Modal Edit Barang / Jenis */}
       {editTarget && (
         <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[420px] p-5">
+          <div onChange={() => { dirtyRef.current = true }} className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[420px] p-5">
             <h2 className="text-[16px] font-bold mb-3">Edit Barang · {editTarget.code}</h2>
             {formErr && (
               <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
@@ -958,7 +976,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   }}
                   className="px-3 py-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] text-[12.5px] font-semibold cursor-pointer"
                 >
-                  Hapus Barang
+                  Arsipkan Barang
                 </button>
               ) : (
                 <span />
@@ -966,7 +984,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setEditTarget(null)}
+                onClick={() => closeGuarded(() => setEditTarget(null))}
                 className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
@@ -977,7 +995,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   onClick={handleSaveEdit}
                   className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
                 >
-                  {saving ? 'Menyimpan...' : 'Simpan'}
+                  <SavingLabel saving={saving} label="Simpan" />
                 </button>
               </div>
             </div>
@@ -988,7 +1006,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* Modal Stok Masuk / Keluar */}
       {stockTarget && (
         <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[400px] p-5">
+          <div onChange={() => { dirtyRef.current = true }} className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[400px] p-5">
             <h2 className="text-[16px] font-bold mb-1">
               {stockTarget.type === 'in' ? 'Catat Stok Masuk' : 'Catat Stok Keluar'}
             </h2>
@@ -1064,7 +1082,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             <div className="flex justify-end gap-2 mt-5">
               <button
                 type="button"
-                onClick={() => setStockTarget(null)}
+                onClick={() => closeGuarded(() => setStockTarget(null))}
                 className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
               >
                 Batal
@@ -1075,7 +1093,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 onClick={handleSaveStock}
                 className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
-                {saving ? 'Menyimpan...' : 'Simpan'}
+                <SavingLabel saving={saving} label="Simpan" />
               </button>
             </div>
           </div>
@@ -1150,7 +1168,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             onToast('Kategori diperbarui')
                             await onRefresh()
                           } catch (err) {
-                            onToast(err instanceof Error ? err.message : 'Gagal mengubah kategori')
+                            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal mengubah kategori')
                           }
                         }}
                         className="p-1 rounded text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
@@ -1332,14 +1350,27 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       )}
 
       <ConfirmModal
+        open={pendingClose !== null}
+        title="Perubahan Belum Tersimpan"
+        message="Form yang sedang diisi belum disimpan. Tutup akan membuang perubahan tersebut."
+        confirmLabel="Buang Perubahan"
+        onConfirm={() => {
+          dirtyRef.current = false
+          pendingClose?.()
+          setPendingClose(null)
+        }}
+        onCancel={() => setPendingClose(null)}
+      />
+
+      <ConfirmModal
         open={Boolean(delVariantTarget)}
-        title="Hapus Barang?"
+        title="Arsipkan Barang?"
         message={
           delVariantTarget
-            ? `Varian ${delVariantTarget.code} (${delVariantTarget.product_name}) akan dihapus/diarsipkan dari daftar barang. Jika sudah pernah terjual, histori nota & laporan tetap aman.`
+            ? `Varian ${delVariantTarget.code} (${delVariantTarget.product_name}) akan masuk arsip dan hilang dari daftar barang aktif. Histori nota & laporan tetap aman, dan barang bisa dipulihkan dari tab Arsip.`
             : ''
         }
-        confirmLabel="Ya, Hapus"
+        confirmLabel="Ya, Arsipkan"
         loading={saving}
         onConfirm={async () => {
           if (!delVariantTarget) return
@@ -1347,11 +1378,11 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           try {
             await api.deleteVariant(delVariantTarget.id)
             onVariantDeleted?.(delVariantTarget.id)
-            onToast(`Barang ${delVariantTarget.code} dihapus`)
+            onToast(`Barang ${delVariantTarget.code} diarsipkan`)
             setDelVariantTarget(null)
             void onRefresh()
           } catch (err) {
-            onToast(err instanceof Error ? err.message : 'Gagal menghapus barang')
+            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal mengarsipkan barang')
             setDelVariantTarget(null)
           } finally {
             setSaving(false)
@@ -1375,7 +1406,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             setDelCatTarget(null)
             await onRefresh()
           } catch (err) {
-            onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
+            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menghapus kategori')
             setDelCatTarget(null)
           } finally {
             setSaving(false)

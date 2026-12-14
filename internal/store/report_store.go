@@ -13,7 +13,7 @@ import (
 func (s *SQLiteStore) GetDailyReport(ctx context.Context, date string) (DailyReport, error) {
 	d := strings.TrimSpace(date)
 	if d == "" {
-		d = time.Now().Format("2006-01-02")
+		d = todayWIB()
 	}
 
 	rep := DailyReport{Date: d}
@@ -103,7 +103,7 @@ func (s *SQLiteStore) GetDailyReport(ctx context.Context, date string) (DailyRep
 func (s *SQLiteStore) GetMonthlyReport(ctx context.Context, month string) (MonthlyReport, error) {
 	m := strings.TrimSpace(month)
 	if m == "" {
-		m = time.Now().Format("2006-01")
+		m = monthWIB()
 	}
 	like := m + "%"
 
@@ -188,6 +188,23 @@ func (s *SQLiteStore) GetMonthlyReport(ctx context.Context, month string) (Month
 }
 
 var idShortMonths = []string{"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"}
+
+// dateWIB mengembalikan tanggal kalender Asia/Jakarta untuk waktu t,
+// apa pun zona waktu server. Nota dini hari WIB tidak boleh mundur
+// ke tanggal UTC hari sebelumnya.
+func dateWIB(t time.Time) string { return t.In(wibLocation()).Format("2006-01-02") }
+
+func todayWIB() string { return dateWIB(time.Now()) }
+
+func monthWIB() string { return time.Now().In(wibLocation()).Format("2006-01") }
+
+// invoiceDatePart adalah potongan MMDD nomor nota dari tanggal WIB.
+func invoiceDatePart(saleDate string) string {
+	if len(saleDate) >= 10 {
+		return saleDate[5:7] + saleDate[8:10]
+	}
+	return strings.ReplaceAll(saleDate, "-", "")
+}
 
 func wibLocation() *time.Location {
 	loc, err := time.LoadLocation("Asia/Jakarta")

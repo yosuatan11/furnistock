@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"time"
 
 	"furnistock/internal/store"
 
@@ -27,6 +29,7 @@ func NewRouter(s store.Store) http.Handler {
 
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
+	r.Use(requestTimingLog)
 	r.Use(middleware.RealIP)
 
 	r.Route("/api", func(r chi.Router) {
@@ -120,8 +123,10 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 func writeErr(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
+		log.Printf("err 404 %s", err.Error())
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 	case errors.Is(err, store.ErrUnauthorized):
+		log.Printf("err 401 %s", err.Error())
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 	case errors.Is(err, store.ErrInsufficientStock),
 		errors.Is(err, store.ErrDuplicateCode),
@@ -129,8 +134,51 @@ func writeErr(w http.ResponseWriter, err error) {
 		errors.Is(err, store.ErrCategoryInUse),
 		errors.Is(err, store.ErrVariantInUse),
 		errors.Is(err, store.ErrInvalidInput):
+		log.Printf("err 400 %s", err.Error())
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	default:
+		// Detail internal hanya masuk log, tidak ditampilkan ke user.
+		log.Printf("err 500 %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "terjadi kesalahan server"})
 	}
+}
+
+// requestTimingLog mencatat durasi mutasi dan request lambat (>300ms)
+// supaya keluhan save lambat/gagal bisa dilacak dari log container.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func nowWIB() time.Time {
+	loc, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*3600)
+	}
+	return time.Now().In(loc)
+}
+
+func requestTimingLog(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		dur := time.Since(start)
+		isMutation := r.Method != http.MethodGet && r.Method != http.MethodHead
+		if isMutation || dur > 300*time.Millisecond {
+			log.Printf("req %s %s %d %dms", r.Method, r.URL.Path, rec.status, dur.Milliseconds())
+		}
+		if rec.status >= 400 && rec.status != http.StatusNotFound && rec.status != http.StatusUnauthorized {
+			// Kegagalan di luar writeErr (mis. 403 owner-only, JSON tidak valid)
+			// tetap tercatat; pesan rinci 400/500 sudah dicatat writeErr.
+			if rec.status == http.StatusForbidden {
+				log.Printf("err 403 %s %s", r.Method, r.URL.Path)
+			}
+		}
+	})
 }

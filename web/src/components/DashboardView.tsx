@@ -22,6 +22,7 @@ import {
   type Sale,
 } from '../api'
 import { dict, type Lang } from '../i18n'
+import { SavingLabel } from './Spinner'
 
 interface DashboardViewProps {
   userName: string
@@ -32,6 +33,7 @@ interface DashboardViewProps {
   lang: Lang
   onNavigate: (tab: 'items' | 'sales' | 'finance' | 'reports') => void
   onToast?: (msg: string) => void
+  onError?: (msg: string) => void
 }
 
 function formatCompactRp(n: number): string {
@@ -58,6 +60,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   lang,
   onNavigate,
   onToast,
+  onError,
 }) => {
   const t = dict[lang]
   const today = todayWIB()
@@ -184,7 +187,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     e.preventDefault()
     const parsed = parseInt(targetInput.replace(/\D/g, ''), 10)
     if (!parsed || parsed <= 0) {
-      onToast?.('Masukkan nominal target yang valid')
+      ;(onError ?? onToast)?.('Masukkan nominal target yang valid')
       return
     }
     setSavingTarget(true)
@@ -194,7 +197,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setEditingTarget(false)
       onToast?.('Target penjualan bulanan diperbarui')
     } catch (err) {
-      onToast?.(err instanceof Error ? err.message : 'Gagal menyimpan target')
+      (onError ?? onToast)?.(err instanceof Error ? err.message : 'Gagal menyimpan target')
     } finally {
       setSavingTarget(false)
     }
@@ -482,10 +485,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="submit"
                   disabled={savingTarget}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1E63C6] text-white text-[12px] font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1E63C6] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-60"
                 >
-                  <Check size={13} />
-                  Simpan
+                  {savingTarget ? <SavingLabel saving label="Simpan" /> : (<><Check size={13} /> Simpan</>)}
                 </button>
                 <button
                   type="button"
@@ -760,6 +762,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Peringatan stok habis & menipis */}
+      {lowStockVariants.length > 0 && (
+        <div className="bg-white border border-[#FDE68A] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-[14px] font-bold text-[#111827] m-0 inline-flex items-center gap-1.5">
+              <AlertTriangle size={15} className="text-[#D97706]" />
+              Stok Habis &amp; Menipis ({lowStockVariants.length} varian)
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('items')}
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1E63C6] bg-transparent border-0 cursor-pointer"
+            >
+              Kelola Barang <ArrowRight size={13} />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {lowStockVariants.slice(0, 8).map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => onNavigate('items')}
+                className={`text-left p-3 rounded-xl border cursor-pointer ${
+                  v.stock <= 0
+                    ? 'bg-[#FEF2F2] border-[#FECACA]'
+                    : 'bg-[#FFFBEB] border-[#FDE68A]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-semibold text-[#111827] truncate">
+                    {v.productName}
+                    {v.variantName && v.variantName !== 'Standard' ? ` — ${v.variantName}` : ''}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 ${
+                      v.stock <= 0 ? 'bg-[#DC2626] text-white' : 'bg-[#F59E0B] text-white'
+                    }`}
+                  >
+                    {v.stock <= 0 ? 'Habis' : 'Menipis'}
+                  </span>
+                </div>
+                <div className="text-[11.5px] text-[#5B6472] tabular mt-0.5">
+                  {v.code} · sisa {fmtNum(v.stock)} {v.unit}
+                </div>
+              </button>
+            ))}
+          </div>
+          {lowStockVariants.length > 8 && (
+            <p className="text-[11.5px] text-[#5B6472] mt-2 mb-0">
+              +{lowStockVariants.length - 8} varian lain, lihat di menu Barang &amp; Stok.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Category breakdown for Owner */}
       {isOwner && monthly && monthly.by_category.length > 0 && (

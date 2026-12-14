@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
-import { api, fmtNum, parseNum, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
+import { api, daysPast, fmtNum, parseNum, rp, todayWIB, waUrl, type Expense, type ExpenseCategory, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
+import { SavingLabel } from './Spinner'
+import { registerDirty } from '../dirty'
 
 interface FinanceViewProps {
   receivables: Sale[]
@@ -15,6 +17,7 @@ interface FinanceViewProps {
   onExpenseDeleted?: (id: number) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
+  onError?: (msg: string) => void
 }
 
 const todayStr = todayWIB
@@ -30,6 +33,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   onExpenseDeleted,
   onRefresh,
   onToast,
+  onError,
 }) => {
   const t = dict[lang]
   const [settleTarget, setSettleTarget] = useState<Sale | null>(null)
@@ -58,6 +62,53 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   }, [expenseCategories, expCat])
 
   const totalPiutang = receivables.reduce((s, r) => s + r.remaining, 0)
+
+  // Piutang diurutkan paling mendesak: lewat jatuh tempo terlama dulu,
+  // lalu yang tanpa jatuh tempo berdasarkan umur nota.
+  const sortedReceivables = useMemo(() => {
+    const overdueDays = (r: Sale) => (r.due_date ? daysPast(r.due_date) : -9999 + daysPast(r.sale_date))
+    return [...receivables].sort((a, b) => overdueDays(b) - overdueDays(a))
+  }, [receivables])
+
+  const overdueBadge = (r: Sale) => {
+    if (r.due_date) {
+      const d = daysPast(r.due_date)
+      if (d > 0)
+        return (
+          <span className="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#DC2626] text-white tabular">
+            Lewat {d} hari
+          </span>
+        )
+      if (d === 0)
+        return (
+          <span className="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#F59E0B] text-white">
+            Jatuh tempo hari ini
+          </span>
+        )
+      return <span className="text-xs text-[#5B6472] tabular">Jatuh tempo {r.due_date}</span>
+    }
+    const age = daysPast(r.sale_date)
+    return age > 0 ? (
+      <span className="text-xs text-[#5B6472] tabular">Umur piutang {age} hari</span>
+    ) : null
+  }
+
+  const waReminder = (r: Sale) =>
+    waUrl(
+      r.customer_phone,
+      `Halo ${r.customer_name || 'Bapak/Ibu'}, kami dari FurniStock mengingatkan sisa piutang nota ${r.invoice_no} sebesar ${rp(r.remaining)}${r.due_date ? ` dengan jatuh tempo ${r.due_date}` : ''}. Mohon konfirmasinya, terima kasih.`
+    )
+
+  const dirtyStateRef = useRef({ expDesc: '', expAmt: 0 })
+  dirtyStateRef.current = { expDesc, expAmt }
+  useEffect(
+    () =>
+      registerDirty(
+        'finance',
+        () => dirtyStateRef.current.expDesc.trim() !== '' || dirtyStateRef.current.expAmt > 0
+      ),
+    []
+  )
 
   const openSettle = (s: Sale) => {
     setSettleTarget(s)
@@ -94,7 +145,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
   const handleAddExpense = async () => {
     if (!expDesc.trim() || expAmt <= 0) {
-      setErr('Keterangan dan nominal wajib diisi')
+      ;(onError ?? onToast)('Keterangan dan nominal wajib diisi')
       return
     }
     setSaving(true)
@@ -113,7 +164,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       onToast('Pengeluaran toko dicatat')
       void onRefresh()
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal mencatat pengeluaran')
+      ;(onError ?? onToast)(e instanceof Error ? e.message : 'Gagal mencatat pengeluaran')
     } finally {
       setSaving(false)
     }
@@ -151,32 +202,45 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {receivables.length === 0 ? (
+                {sortedReceivables.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-[#5B6472]">
                       Tidak ada piutang yang belum lunas.
                     </td>
                   </tr>
                 ) : (
-                  receivables.map((r) => (
+                  sortedReceivables.map((r) => (
                     <tr key={r.id} className="border-b border-[#E8ECF2]">
                       <td className="py-2.5 px-3 tabular font-medium">{r.invoice_no}</td>
                       <td className="py-2.5 px-3">
                         <div>{r.customer_name}</div>
-                        <div className="text-xs text-[#5B6472]">{r.sale_date}</div>
+                        <div className="text-xs text-[#5B6472] tabular">{r.sale_date}</div>
+                        <div className="mt-0.5">{overdueBadge(r)}</div>
                       </td>
                       <td className="py-2.5 px-3 text-right tabular">{rp(r.total_amount)}</td>
                       <td className="py-2.5 px-3 text-right tabular font-semibold text-[#DC2626]">
                         {rp(r.remaining)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openSettle(r)}
-                          className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
-                        >
-                          Pelunasan
-                        </button>
+                        <span className="inline-flex gap-1.5">
+                          {r.customer_phone && (
+                            <a
+                              href={waReminder(r)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[12px] font-medium no-underline"
+                            >
+                              Ingatkan via WA
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openSettle(r)}
+                            className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
+                          >
+                            Pelunasan
+                          </button>
+                        </span>
                       </td>
                     </tr>
                   ))
@@ -187,12 +251,12 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
           {/* Mobile List Card View */}
           <div className="md:hidden space-y-2.5">
-            {receivables.length === 0 ? (
+            {sortedReceivables.length === 0 ? (
               <div className="py-6 text-center text-[13px] text-[#5B6472]">
                 Tidak ada piutang yang belum lunas.
               </div>
             ) : (
-              receivables.map((r) => (
+              sortedReceivables.map((r) => (
                 <div
                   key={r.id}
                   className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 space-y-2"
@@ -203,6 +267,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       <div className="text-xs text-[#5B6472] tabular">
                         {r.invoice_no} · {r.sale_date}
                       </div>
+                      <div className="mt-0.5">{overdueBadge(r)}</div>
                     </div>
                     <button
                       type="button"
@@ -218,6 +283,16 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                       Sisa: {rp(r.remaining)}
                     </span>
                   </div>
+                  {r.customer_phone && (
+                    <a
+                      href={waReminder(r)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block text-center px-3 py-1.5 rounded-lg bg-[#16A34A] text-white text-[12px] font-semibold no-underline"
+                    >
+                      Ingatkan via WA
+                    </a>
+                  )}
                 </div>
               ))
             )}
@@ -227,11 +302,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         {/* Pengeluaran Toko */}
         <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
           <h2 className="text-[14.5px] font-bold mb-3">Catat Pengeluaran Toko</h2>
-          {err && !settleTarget && (
-            <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
-              {err}
-            </div>
-          )}
           <div className="grid grid-cols-2 gap-2.5 mb-2.5">
             <div>
               <label className="block text-[12px] text-[#4B5563] mb-1">Tanggal *</label>
@@ -316,7 +386,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             onClick={handleAddExpense}
             className="w-full py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold mb-4 cursor-pointer"
           >
-            {saving ? 'Menyimpan...' : 'Simpan Pengeluaran'}
+            <SavingLabel saving={saving} label="Simpan Pengeluaran" />
           </button>
 
           <div className="border-t border-[#E8ECF2] pt-3">
@@ -420,7 +490,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 onClick={handleSettle}
                 className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
-                {saving ? 'Menyimpan...' : 'Simpan Pelunasan'}
+                <SavingLabel saving={saving} label="Simpan Pelunasan" />
               </button>
             </div>
           </div>
@@ -447,7 +517,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   onToast(`Kategori "${clean}" ditambahkan`)
                   await onRefresh()
                 } catch (err) {
-                  onToast(err instanceof Error ? err.message : 'Gagal menambah kategori')
+                  (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menambah kategori')
                 }
               }}
               className="flex gap-2 mb-3"
@@ -487,7 +557,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                             onToast('Kategori diperbarui')
                             await onRefresh()
                           } catch (err) {
-                            onToast(err instanceof Error ? err.message : 'Gagal mengubah kategori')
+                            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal mengubah kategori')
                           }
                         }}
                         className="p-1 rounded text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
@@ -567,7 +637,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             setDelExpTarget(null)
             void onRefresh()
           } catch (err) {
-            onToast(err instanceof Error ? err.message : 'Gagal menghapus')
+            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menghapus')
             setDelExpTarget(null)
           } finally {
             setSaving(false)
@@ -595,7 +665,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             setDelExpCatTarget(null)
             await onRefresh()
           } catch (err) {
-            onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
+            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menghapus kategori')
             setDelExpCatTarget(null)
           } finally {
             setSaving(false)

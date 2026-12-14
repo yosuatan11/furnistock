@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestPhase1AuthAndUsers(t *testing.T) {
@@ -461,5 +462,24 @@ func TestPhase6ExpenseCategoriesSoftDelete(t *testing.T) {
 	restoredV, err := st.RestoreVariant(ctx, prods[0].Variants[0].ID)
 	if err != nil || restoredV.ID != prods[0].Variants[0].ID {
 		t.Fatalf("RestoreVariant: %v", err)
+	}
+}
+
+func TestDateWIBDiniHari(t *testing.T) {
+	// 01:00 WIB 15 Des 2026 = 18:00 UTC 14 Des 2026.
+	// Tanggal nota harus 15 Des (WIB), bukan 14 Des (UTC).
+	utc := time.Date(2026, 12, 14, 18, 0, 0, 0, time.UTC)
+	if got := dateWIB(utc); got != "2026-12-15" {
+		t.Fatalf("dateWIB dini hari = %s, mau 2026-12-15", got)
+	}
+	if got := invoiceDatePart(dateWIB(utc)); got != "1215" {
+		t.Fatalf("invoiceDatePart = %s, mau 1215", got)
+	}
+	// 06:59 WIB masih tanggal WIB yang sama; 23:30 WIB belum ganti hari.
+	if got := dateWIB(time.Date(2026, 12, 14, 23, 59, 0, 0, time.UTC)); got != "2026-12-15" {
+		t.Fatalf("dateWIB 06:59 WIB = %s, mau 2026-12-15", got)
+	}
+	if got := dateWIB(time.Date(2026, 12, 15, 16, 30, 0, 0, time.UTC)); got != "2026-12-15" {
+		t.Fatalf("dateWIB 23:30 WIB = %s, mau 2026-12-15", got)
 	}
 }

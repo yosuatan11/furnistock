@@ -115,6 +115,8 @@ export interface Sale {
   invoice_no: string
   sale_date: string
   customer_name: string
+  customer_phone: string
+  due_date: string
   total_amount: number
   total_cost: number
   gross_profit: number
@@ -131,6 +133,8 @@ export interface Sale {
 export interface CreateSalePayload {
   sale_date: string
   customer_name: string
+  customer_phone: string
+  due_date: string
   notes: string
   items: Array<{ variant_id: number; qty: number; sell_price: number }>
   payments: Array<{ method: string; payment_type: string; amount: number; notes: string }>
@@ -169,6 +173,21 @@ export const parseNum = (raw: string) => {
 export const rp = (n: number) => 'Rp ' + fmtNum(Math.round(n || 0))
 
 export const todayWIB = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+
+export const waUrl = (phone: string, text: string) => {
+  let digits = String(phone || '').replace(/\D/g, '')
+  if (digits.startsWith('0')) digits = '62' + digits.slice(1)
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
+// Selisih hari tanggal (YYYY-MM-DD) terhadap hari ini WIB; positif = lewat.
+export const daysPast = (dateStr: string) => {
+  if (!dateStr) return 0
+  const a = Date.parse(dateStr + 'T00:00:00Z')
+  const b = Date.parse(todayWIB() + 'T00:00:00Z')
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0
+  return Math.round((b - a) / 86400000)
+}
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {

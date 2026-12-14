@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 )
 
 func (h *Handler) getDashboardData(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +50,7 @@ func (h *Handler) getDailyReport(w http.ResponseWriter, r *http.Request) {
 
 	date := r.URL.Query().Get("date")
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = nowWIB().Format("2006-01-02")
 	}
 
 	rep, err := h.store.GetDailyReport(r.Context(), date)
@@ -71,7 +70,7 @@ func (h *Handler) getMonthlyReport(w http.ResponseWriter, r *http.Request) {
 
 	month := r.URL.Query().Get("month")
 	if month == "" {
-		month = time.Now().Format("2006-01")
+		month = nowWIB().Format("2006-01")
 	}
 
 	rep, err := h.store.GetMonthlyReport(r.Context(), month)
@@ -100,7 +99,7 @@ func (h *Handler) downloadBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := fmt.Sprintf("furnistock-backup-%s%s", time.Now().Format("2006-01-02"), filepath.Ext(dbPath))
+	filename := fmt.Sprintf("furnistock-backup-%s%s", nowWIB().Format("2006-01-02"), filepath.Ext(dbPath))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	http.ServeFile(w, r, dbPath)

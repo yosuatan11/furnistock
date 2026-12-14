@@ -3,7 +3,6 @@ package api
 import (
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -72,7 +71,7 @@ func (h *Handler) exportItemsXLSX(w http.ResponseWriter, r *http.Request) {
 	}
 	f.SetColWidth(sheet, "B", "B", 26)
 
-	filename := fmt.Sprintf("furnistock-stok-%s.xlsx", time.Now().Format("2006-01-02"))
+	filename := fmt.Sprintf("furnistock-stok-%s.xlsx", nowWIB().Format("2006-01-02"))
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	if err := f.Write(w); err != nil {
@@ -89,7 +88,7 @@ func (h *Handler) exportReportXLSX(w http.ResponseWriter, r *http.Request) {
 
 	date := r.URL.Query().Get("date")
 	if date == "" {
-		date = time.Now().Format("2006-01-02")
+		date = nowWIB().Format("2006-01-02")
 	}
 	month := r.URL.Query().Get("month")
 	if month == "" && len(date) >= 7 {

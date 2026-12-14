@@ -2,16 +2,18 @@ import React, { useEffect, useState } from 'react'
 import { Database, FileSpreadsheet, TrendingUp, Wallet } from 'lucide-react'
 import { api, fmtNum, rp, todayWIB, type DailyReport, type MonthlyReport } from '../api'
 import { dict, type Lang } from '../i18n'
+import { SavingLabel } from './Spinner'
 
 interface ReportsViewProps {
   isOwner: boolean
   lang: Lang
   onToast: (msg: string) => void
+  onError?: (msg: string) => void
 }
 
 const todayISO = todayWIB
 
-export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast }) => {
+export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast, onError }) => {
   const t = dict[lang]
   const [date, setDate] = useState(todayISO)
   const [month, setMonth] = useState(() => todayISO().slice(0, 7))
@@ -32,7 +34,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
       })
       .catch((err) => {
         if (!cancelled) {
-          onToast(err instanceof Error ? err.message : 'Gagal memuat laporan')
+          (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal memuat laporan')
         }
       })
       .finally(() => {

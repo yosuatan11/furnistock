@@ -9,6 +9,8 @@ import { ItemsView } from './components/ItemsView'
 import { SalesView } from './components/SalesView'
 import { FinanceView } from './components/FinanceView'
 import { ReportsView } from './components/ReportsView'
+import { anyDirty } from './dirty'
+import { SavingLabel } from './components/Spinner'
 
 type Tab = 'dashboard' | 'sales' | 'items' | 'finance' | 'reports' | 'users'
 const VALID_TABS: Tab[] = ['dashboard', 'sales', 'items', 'finance', 'reports', 'users']
@@ -60,14 +62,32 @@ export default function App() {
   const [oldPw, setOldPw] = useState('')
   const [newPw, setNewPw] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [pendingTab, setPendingTab] = useState<Tab | null>(null)
+  const [savingStaff, setSavingStaff] = useState(false)
+  const [savingPw, setSavingPw] = useState(false)
 
   const showToast = useCallback((msg: string) => setToast(msg), [])
+  const showError = useCallback((msg: string) => setErrorMsg(msg), [])
 
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 2600)
+    const t = setTimeout(() => setToast(null), 4000)
     return () => clearTimeout(t)
   }, [toast])
+
+  // Pindah menu melewati guard form belum tersimpan.
+  const switchTab = useCallback(
+    (next: Tab) => {
+      if (next === tab) return
+      if (anyDirty()) {
+        setPendingTab(next)
+        return
+      }
+      setTab(next)
+    },
+    [tab]
+  )
 
   const loadAll = useCallback(async (scope?: 'items' | 'sales' | 'finance') => {
     try {
@@ -116,9 +136,9 @@ export default function App() {
       setExpenses(expList)
       setExpenseCategories(expCats)
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal memuat data')
+      showError(err instanceof Error ? err.message : 'Gagal memuat data')
     }
-  }, [showToast])
+  }, [showError])
 
   const applyProductCreated = useCallback((p: Product) => {
     setProducts((prev) => [p, ...prev])
@@ -311,7 +331,7 @@ export default function App() {
         <aside className="hidden md:flex w-[164px] shrink-0 bg-white border border-[#E8ECF2] rounded-2xl p-2 flex-col gap-1 shadow-[0_2px_12px_rgba(17,24,39,0.035)] sticky top-[82px]">
           <button
             type="button"
-            onClick={() => setTab('dashboard')}
+            onClick={() => switchTab('dashboard')}
             title="Ringkasan Toko"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'dashboard'
@@ -324,7 +344,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setTab('items')}
+            onClick={() => switchTab('items')}
             title="Data Barang & Stok"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'items'
@@ -337,7 +357,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setTab('sales')}
+            onClick={() => switchTab('sales')}
             title="Penjualan Harian"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'sales'
@@ -350,7 +370,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setTab('finance')}
+            onClick={() => switchTab('finance')}
             title="Piutang & Pengeluaran"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'finance'
@@ -363,7 +383,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setTab('reports')}
+            onClick={() => switchTab('reports')}
             title="Laporan & Excel"
             className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
               tab === 'reports'
@@ -377,7 +397,7 @@ export default function App() {
           {isOwner && (
             <button
               type="button"
-              onClick={() => setTab('users')}
+              onClick={() => switchTab('users')}
               title="Manajemen Staf"
               className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 text-[13px] font-semibold cursor-pointer ${
                 tab === 'users'
@@ -400,8 +420,9 @@ export default function App() {
               receivables={receivables}
               isOwner={isOwner}
               lang={lang}
-              onNavigate={(t) => setTab(t)}
+              onNavigate={(t) => switchTab(t)}
               onToast={showToast}
+              onError={showError}
             />
           )}
 
@@ -414,6 +435,7 @@ export default function App() {
               onSaleSaved={applySaleSaved}
               onRefresh={() => loadAll('sales')}
               onToast={showToast}
+              onError={showError}
             />
           )}
 
@@ -428,6 +450,7 @@ export default function App() {
               onVariantDeleted={applyVariantDeleted}
               onRefresh={() => loadAll('items')}
               onToast={showToast}
+              onError={showError}
             />
           )}
 
@@ -443,6 +466,7 @@ export default function App() {
               onExpenseDeleted={applyExpenseDeleted}
               onRefresh={() => loadAll('finance')}
               onToast={showToast}
+              onError={showError}
             />
           )}
 
@@ -453,6 +477,7 @@ export default function App() {
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault()
+                    setSavingStaff(true)
                     try {
                       await api.createUser(newStaff)
                       setNewStaff({ username: '', display_name: '', role: 'staff', password: '' })
@@ -460,7 +485,9 @@ export default function App() {
                       setStaff(uList)
                       showToast('Staf berhasil ditambahkan')
                     } catch (err) {
-                      showToast(err instanceof Error ? err.message : 'Gagal menambah staf')
+                      showError(err instanceof Error ? err.message : 'Gagal menambah staf')
+                    } finally {
+                      setSavingStaff(false)
                     }
                   }}
                   className="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-4"
@@ -499,9 +526,10 @@ export default function App() {
                   </select>
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold cursor-pointer"
+                    disabled={savingStaff}
+                    className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
                   >
-                    + Tambah Staf
+                    <SavingLabel saving={savingStaff} label="+ Tambah Staf" />
                   </button>
                 </form>
 
@@ -564,7 +592,7 @@ export default function App() {
             </div>
           )}
 
-          {tab === 'reports' && <ReportsView isOwner={isOwner} lang={lang} onToast={showToast} />}
+          {tab === 'reports' && <ReportsView isOwner={isOwner} lang={lang} onToast={showToast} onError={showError} />}
         </main>
       </div>
 
@@ -576,7 +604,7 @@ export default function App() {
       >
         <button
           type="button"
-          onClick={() => setTab('dashboard')}
+          onClick={() => switchTab('dashboard')}
           className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
             tab === 'dashboard' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
@@ -586,7 +614,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() => setTab('items')}
+          onClick={() => switchTab('items')}
           className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
             tab === 'items' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
@@ -596,7 +624,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() => setTab('sales')}
+          onClick={() => switchTab('sales')}
           className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
             tab === 'sales' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
@@ -606,7 +634,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() => setTab('finance')}
+          onClick={() => switchTab('finance')}
           className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
             tab === 'finance' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
@@ -616,7 +644,7 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={() => setTab('reports')}
+          onClick={() => switchTab('reports')}
           className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
             tab === 'reports' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
           }`}
@@ -627,7 +655,7 @@ export default function App() {
         {isOwner && (
           <button
             type="button"
-            onClick={() => setTab('users')}
+            onClick={() => switchTab('users')}
             className={`py-2 flex flex-col items-center gap-0.5 text-xs font-medium ${
               tab === 'users' ? 'text-[#2584E8] font-bold' : 'text-[#5B6472]'
             }`}
@@ -643,12 +671,15 @@ export default function App() {
           <form
             onSubmit={async (e) => {
               e.preventDefault()
+              setSavingPw(true)
               try {
                 await api.changePassword(oldPw, newPw)
                 setPwOpen(false)
                 showToast('Password berhasil diperbarui')
               } catch (err) {
-                showToast(err instanceof Error ? err.message : 'Gagal mengubah password')
+                showError(err instanceof Error ? err.message : 'Gagal mengubah password')
+              } finally {
+                setSavingPw(false)
               }
             }}
             className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[360px] p-5 space-y-3"
@@ -685,9 +716,10 @@ export default function App() {
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
+                disabled={savingPw}
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer disabled:opacity-60"
               >
-                Simpan
+                <SavingLabel saving={savingPw} label="Simpan" />
               </button>
             </div>
           </form>
@@ -710,7 +742,7 @@ export default function App() {
             setStaff((prev) => prev.filter((x) => x.id !== delStaffTarget.id))
             showToast('Staf dihapus')
           } catch (err) {
-            showToast(err instanceof Error ? err.message : 'Gagal menghapus staf')
+            showError(err instanceof Error ? err.message : 'Gagal menghapus staf')
           } finally {
             setDelStaffTarget(null)
           }
@@ -718,9 +750,52 @@ export default function App() {
         onCancel={() => setDelStaffTarget(null)}
       />
 
+      <ConfirmModal
+        open={pendingTab !== null}
+        title="Perubahan Belum Tersimpan"
+        message="Form yang sedang diisi belum disimpan. Pindah menu akan membuang perubahan tersebut."
+        confirmLabel="Buang & Pindah"
+        onConfirm={() => {
+          if (pendingTab) setTab(pendingTab)
+          setPendingTab(null)
+        }}
+        onCancel={() => setPendingTab(null)}
+      />
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="fixed bottom-36 md:bottom-24 right-4 md:right-6 z-[80] flex items-start gap-2.5 bg-[#7F1D1D] text-white text-sm font-medium pl-4 pr-2 py-3 rounded-xl shadow-2xl border border-red-400/50 max-w-[calc(100vw-2rem)]"
+        >
+          <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-500 text-[11px] font-bold">!</span>
+          <span className="pt-0.5">{errorMsg}</span>
+          <button
+            type="button"
+            aria-label="Tutup pesan error"
+            onClick={() => setErrorMsg(null)}
+            className="shrink-0 rounded-lg px-2 py-0.5 text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {toast && (
-        <div className="fixed right-4 top-[68px] z-50 pointer-events-none bg-[#111827] text-white px-3.5 py-2 rounded-xl text-[12.5px] shadow-lg">
-          {toast}
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[70] flex items-start gap-2.5 bg-[#111827] text-white text-sm font-medium pl-4 pr-2 py-3 rounded-xl shadow-2xl border border-emerald-400/40 max-w-[calc(100vw-2rem)]"
+        >
+          <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-bold">✓</span>
+          <span className="pt-0.5">{toast}</span>
+          <button
+            type="button"
+            aria-label="Tutup notifikasi"
+            onClick={() => setToast(null)}
+            className="shrink-0 rounded-lg px-2 py-0.5 text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       )}
     </div>

@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Plus, Printer, Search, Trash2, Copy } from 'lucide-react'
-import { api, fmtNum, parseNum, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
+import { api, fmtNum, parseNum, rp, todayWIB, waUrl, type Product, type ProductVariant, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
+import { SavingLabel } from './Spinner'
+import { registerDirty } from '../dirty'
 
 interface SalesViewProps {
   products: Product[]
@@ -12,6 +14,7 @@ interface SalesViewProps {
   onSaleSaved?: (s: Sale) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
+  onError?: (msg: string) => void
 }
 
 interface DraftLine {
@@ -36,11 +39,14 @@ export const SalesView: React.FC<SalesViewProps> = ({
   onSaleSaved,
   onRefresh,
   onToast,
+  onError,
 }) => {
   const t = dict[lang]
   const allVariants = useMemo(() => products.flatMap((p) => p.variants), [products])
   const [saleDate, setSaleDate] = useState(todayStr)
   const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [dueDate, setDueDate] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([])
   const [payments, setPayments] = useState<DraftPayment[]>([
     { method: 'cash', paymentType: 'full', amount: 0 },
@@ -59,6 +65,20 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [waSale, setWaSale] = useState<Sale | null>(null)
   const [voidTarget, setVoidTarget] = useState<Sale | null>(null)
   const [voidLoading, setVoidLoading] = useState(false)
+
+  const dirtyStateRef = useRef({ lines: 0, customerName: '', customerPhone: '' })
+  dirtyStateRef.current = { lines: lines.length, customerName, customerPhone }
+  useEffect(
+    () =>
+      registerDirty(
+        'sales',
+        () =>
+          dirtyStateRef.current.lines > 0 ||
+          dirtyStateRef.current.customerName.trim() !== '' ||
+          dirtyStateRef.current.customerPhone.trim() !== ''
+      ),
+    []
+  )
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -152,6 +172,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
       const created = await api.createSale({
         sale_date: saleDate,
         customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim(),
+        due_date: receivable > 0 ? dueDate : '',
         notes: '',
         items: lines.map((l) => ({
           variant_id: l.variant.id,
@@ -170,6 +192,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
       onSaleSaved?.(created)
       setLines([])
       setCustomerName('')
+      setCustomerPhone('')
+      setDueDate('')
       applyPreset('cash')
       setWaSale(created)
       onToast(`Nota ${created.invoice_no} berhasil disimpan`)
@@ -195,7 +219,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
       setVoidTarget(null)
       void onRefresh()
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Gagal membatalkan nota')
+      (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal membatalkan nota')
     } finally {
       setVoidLoading(false)
     }
@@ -361,6 +385,32 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Pelanggan Umum / Ibu Rina"
                 className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div>
+              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                No. WhatsApp Pembeli <span className="text-xs text-[#5B6472]">(Opsional, untuk kirim nota &amp; pengingat piutang)</span>
+              </label>
+              <input
+                type="tel"
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                placeholder="08xxxxxxxxxx"
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
+                Jatuh Tempo Piutang <span className="text-xs text-[#5B6472]">(bila kredit/DP)</span>
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
               />
             </div>
           </div>
@@ -617,7 +667,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             onClick={handleSaveSale}
             className="w-full py-2.5 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
           >
-            {saving ? 'Menyimpan...' : 'Simpan Nota Penjualan'}
+            <SavingLabel saving={saving} label="Simpan Nota Penjualan" />
           </button>
         </div>
       </div>
@@ -886,6 +936,16 @@ export const SalesView: React.FC<SalesViewProps> = ({
             </div>
 
             <div className="flex gap-2 print:hidden">
+              {waSale.customer_phone ? (
+                <a
+                  href={waUrl(waSale.customer_phone, buildWaText(waSale))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#16A34A] text-white text-[12.5px] font-semibold no-underline"
+                >
+                  Kirim Nota via WA
+                </a>
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
@@ -895,7 +955,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
               >
                 <Copy size={14} />
-                Salin Teks WA
+                Salin Nota
               </button>
               <button
                 type="button"

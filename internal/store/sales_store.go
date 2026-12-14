@@ -11,7 +11,7 @@ import (
 
 func (s *SQLiteStore) ListSales(ctx context.Context, dateFilter string, onlyReceivable bool) ([]Sale, error) {
 	query := `
-		SELECT id, invoice_no, sale_date, customer_name, total_amount, total_cost,
+		SELECT id, invoice_no, sale_date, customer_name, customer_phone, due_date, total_amount, total_cost,
 		       gross_profit, paid_amount, status, notes, created_by, created_at
 		FROM sales
 		WHERE 1=1
@@ -37,7 +37,7 @@ func (s *SQLiteStore) ListSales(ctx context.Context, dateFilter string, onlyRece
 	for rows.Next() {
 		var sa Sale
 		if err := rows.Scan(
-			&sa.ID, &sa.InvoiceNo, &sa.SaleDate, &sa.CustomerName,
+			&sa.ID, &sa.InvoiceNo, &sa.SaleDate, &sa.CustomerName, &sa.CustomerPhone, &sa.DueDate,
 			&sa.TotalAmount, &sa.TotalCost, &sa.GrossProfit, &sa.PaidAmount,
 			&sa.Status, &sa.Notes, &sa.CreatedBy, &sa.CreatedAt,
 		); err != nil {
@@ -119,7 +119,7 @@ func (s *SQLiteStore) CreateSale(ctx context.Context, in CreateSaleInput) (Sale,
 	}
 	saleDate := strings.TrimSpace(in.SaleDate)
 	if saleDate == "" {
-		saleDate = time.Now().Format("2006-01-02")
+		saleDate = todayWIB()
 	}
 	customer := strings.TrimSpace(in.CustomerName)
 	if customer == "" {
@@ -127,7 +127,7 @@ func (s *SQLiteStore) CreateSale(ctx context.Context, in CreateSaleInput) (Sale,
 	}
 
 	nowStr := time.Now().Format(time.RFC3339)
-	invoiceNo := fmt.Sprintf("INV-%s-%d", strings.ReplaceAll(saleDate[5:], "-", ""), time.Now().UnixMilli()%10000)
+	invoiceNo := fmt.Sprintf("INV-%s-%d", invoiceDatePart(saleDate), time.Now().UnixMilli()%10000)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -213,9 +213,9 @@ func (s *SQLiteStore) CreateSale(ctx context.Context, in CreateSaleInput) (Sale,
 	grossProfit := totalSell - totalCost
 
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO sales (invoice_no, sale_date, customer_name, total_amount, total_cost, gross_profit, paid_amount, status, notes, created_by, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		invoiceNo, saleDate, customer, totalSell, totalCost, grossProfit, paidAmount, status,
+		INSERT INTO sales (invoice_no, sale_date, customer_name, customer_phone, due_date, total_amount, total_cost, gross_profit, paid_amount, status, notes, created_by, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		invoiceNo, saleDate, customer, strings.TrimSpace(in.CustomerPhone), strings.TrimSpace(in.DueDate), totalSell, totalCost, grossProfit, paidAmount, status,
 		strings.TrimSpace(in.Notes), strings.TrimSpace(in.CreatedBy), nowStr,
 	)
 	if err != nil {
@@ -284,21 +284,23 @@ func (s *SQLiteStore) CreateSale(ctx context.Context, in CreateSaleInput) (Sale,
 		rem = 0
 	}
 	return Sale{
-		ID:           saleID,
-		InvoiceNo:    invoiceNo,
-		SaleDate:     saleDate,
-		CustomerName: customer,
-		TotalAmount:  totalSell,
-		TotalCost:    totalCost,
-		GrossProfit:  grossProfit,
-		PaidAmount:   paidAmount,
-		Remaining:    rem,
-		Status:       status,
-		Notes:        strings.TrimSpace(in.Notes),
-		CreatedBy:    strings.TrimSpace(in.CreatedBy),
-		CreatedAt:    nowStr,
-		Items:        resolvedItems,
-		Payments:     savedPayments,
+		ID:            saleID,
+		InvoiceNo:     invoiceNo,
+		SaleDate:      saleDate,
+		CustomerName:  customer,
+		CustomerPhone: strings.TrimSpace(in.CustomerPhone),
+		DueDate:       strings.TrimSpace(in.DueDate),
+		TotalAmount:   totalSell,
+		TotalCost:     totalCost,
+		GrossProfit:   grossProfit,
+		PaidAmount:    paidAmount,
+		Remaining:     rem,
+		Status:        status,
+		Notes:         strings.TrimSpace(in.Notes),
+		CreatedBy:     strings.TrimSpace(in.CreatedBy),
+		CreatedAt:     nowStr,
+		Items:         resolvedItems,
+		Payments:      savedPayments,
 	}, nil
 }
 
@@ -308,7 +310,7 @@ func (s *SQLiteStore) AddSalePayment(ctx context.Context, in AddPaymentInput) (S
 	}
 	payDate := strings.TrimSpace(in.PaymentDate)
 	if payDate == "" {
-		payDate = time.Now().Format("2006-01-02")
+		payDate = todayWIB()
 	}
 	method := normalizeMethod(in.Method)
 	nowStr := time.Now().Format(time.RFC3339)
@@ -491,7 +493,7 @@ func (s *SQLiteStore) CreateExpense(ctx context.Context, in CreateExpenseInput) 
 	}
 	expDate := strings.TrimSpace(in.ExpenseDate)
 	if expDate == "" {
-		expDate = time.Now().Format("2006-01-02")
+		expDate = todayWIB()
 	}
 	cat := strings.TrimSpace(in.Category)
 	if cat == "" {
