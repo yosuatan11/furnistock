@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { Check, FileSpreadsheet, Pencil, Plus, RotateCcw, Search, Tags, Trash2, X } from 'lucide-react'
-import { api, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
+import { api, fmtNum, parseNum, rp, type Category, type Product, type ProductVariant, type StockMovement } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -415,7 +415,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             {v.product_name} ({v.variant_name})
                           </td>
                           <td className="py-2.5 px-3.5 text-[#5B6472]">{v.category}</td>
-                          <td className="py-2.5 px-3 text-right tabular">{v.current_stock}</td>
+                          <td className="py-2.5 px-3 text-right tabular">{fmtNum(v.current_stock)}</td>
                           <td className="py-2.5 px-3 text-right tabular">{rp(v.default_sell_price)}</td>
                           <td className="py-2.5 px-3.5 text-right">
                             <button
@@ -449,7 +449,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                           {v.product_name} ({v.variant_name})
                         </div>
                         <div className="text-xs text-[#5B6472] tabular">
-                          {v.code} · {v.category} · Stok {v.current_stock}
+                          {v.code} · {v.category} · Stok {fmtNum(v.current_stock)}
                         </div>
                       </div>
                       <button
@@ -561,11 +561,11 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         <td className="py-2.5 px-3 text-right tabular whitespace-nowrap">
                           {rp(v.default_sell_price)}
                         </td>
-                        <td className="py-2.5 px-2.5 text-right tabular">{v.initial_stock}</td>
-                        <td className="py-2.5 px-2.5 text-right tabular text-[#16A34A]">{v.stock_in}</td>
-                        <td className="py-2.5 px-2.5 text-right tabular text-[#DC2626]">{v.stock_out}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular">{fmtNum(v.initial_stock)}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular text-[#16A34A]">{fmtNum(v.stock_in)}</td>
+                        <td className="py-2.5 px-2.5 text-right tabular text-[#DC2626]">{fmtNum(v.stock_out)}</td>
                         <td className="py-2.5 px-2.5 text-right tabular whitespace-nowrap">
-                          <span className="font-bold mr-1.5">{v.current_stock}</span>
+                          <span className="font-bold mr-1.5">{fmtNum(v.current_stock)}</span>
                           <span
                             className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
                               v.current_stock <= 0
@@ -675,7 +675,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                                   : 'bg-[#ECFDF3] text-[#16A34A]'
                             }`}
                           >
-                            Stok {v.current_stock}
+                            Stok {fmtNum(v.current_stock)}
                           </span>
                         </div>
 
@@ -831,30 +831,30 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Modal (Rp)</label>
                   <input
-                    type="number"
-                    min={0}
-                    value={formCost}
-                    onChange={(e) => setFormCost(Number(e.target.value))}
+                    type="text"
+                  inputMode="numeric"
+                    value={fmtNum(formCost)}
+                    onChange={(e) => setFormCost(parseNum(e.target.value))}
                     className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Jual Acuan</label>
                   <input
-                    type="number"
-                    min={0}
-                    value={formSell}
-                    onChange={(e) => setFormSell(Number(e.target.value))}
+                    type="text"
+                  inputMode="numeric"
+                    value={fmtNum(formSell)}
+                    onChange={(e) => setFormSell(parseNum(e.target.value))}
                     className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Stok Awal</label>
                   <input
-                    type="number"
-                    min={0}
-                    value={formInit}
-                    onChange={(e) => setFormInit(Number(e.target.value))}
+                    type="text"
+                  inputMode="numeric"
+                    value={fmtNum(formInit)}
+                    onChange={(e) => setFormInit(parseNum(e.target.value))}
                     className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
@@ -927,10 +927,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   <div>
                     <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Harga Modal</label>
                     <input
-                      type="number"
-                      min={0}
-                      value={formCost}
-                      onChange={(e) => setFormCost(Number(e.target.value))}
+                      type="text"
+                  inputMode="numeric"
+                      value={fmtNum(formCost)}
+                      onChange={(e) => setFormCost(parseNum(e.target.value))}
                       className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                     />
                   </div>
@@ -938,10 +938,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 <div>
                   <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Harga Jual Acuan</label>
                   <input
-                    type="number"
-                    min={0}
-                    value={formSell}
-                    onChange={(e) => setFormSell(Number(e.target.value))}
+                    type="text"
+                  inputMode="numeric"
+                    value={fmtNum(formSell)}
+                    onChange={(e) => setFormSell(parseNum(e.target.value))}
                     className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                 </div>
@@ -1005,10 +1005,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <div>
                 <label className="block text-[12px] font-medium text-[#4B5563] mb-1">Jumlah *</label>
                 <input
-                  type="number"
-                  min={1}
-                  value={movQty}
-                  onChange={(e) => setMovQty(Number(e.target.value))}
+                  type="text"
+                  inputMode="numeric"
+                  value={fmtNum(movQty)}
+                  onChange={(e) => setMovQty(parseNum(e.target.value))}
                   className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                 />
               </div>
@@ -1018,10 +1018,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     Harga Modal Kulakan (Rp)
                   </label>
                   <input
-                    type="number"
-                    min={0}
-                    value={movCost}
-                    onChange={(e) => setMovCost(Number(e.target.value))}
+                    type="text"
+                  inputMode="numeric"
+                    value={fmtNum(movCost)}
+                    onChange={(e) => setMovCost(parseNum(e.target.value))}
                     className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                   />
                   <label className="inline-flex items-center gap-2 mt-1.5 text-[12px] text-[#4B5563] cursor-pointer">
@@ -1281,7 +1281,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             </span>
                           </td>
                           <td className="py-2 px-2 text-right tabular font-semibold">
-                            {m.type === 'out' ? `-${m.qty}` : `+${m.qty}`}
+                            {m.type === 'out' ? `-${fmtNum(m.qty)}` : `+${fmtNum(m.qty)}`}
                           </td>
                           {isOwner && (
                             <td className="py-2 px-2 text-right tabular">
@@ -1311,7 +1311,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                             {m.type === 'initial' ? 'Awal' : m.type === 'in' ? 'Masuk' : 'Keluar'}
                           </span>
                           <span className="font-bold tabular">
-                            {m.type === 'out' ? `-${m.qty}` : `+${m.qty}`}
+                            {m.type === 'out' ? `-${fmtNum(m.qty)}` : `+${fmtNum(m.qty)}`}
                             {isOwner && m.unit_cost > 0 ? ` · ${rp(m.unit_cost)}` : ''}
                           </span>
                         </div>

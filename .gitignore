@@ -5,3 +5,7 @@ furnistock.db-wal
 web/node_modules/
 web/test-results/
 *.log
+
+web/dist/
+graphify-out/
+*.db*

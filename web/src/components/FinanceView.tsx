@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
-import { api, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
+import { api, fmtNum, parseNum, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -291,10 +291,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             <div>
               <label className="block text-[12px] text-[#4B5563] mb-1">Nominal (Rp) *</label>
               <input
-                type="number"
-                min={0}
-                value={expAmt}
-                onChange={(e) => setExpAmt(Number(e.target.value))}
+                type="text"
+                  inputMode="numeric"
+                value={fmtNum(expAmt)}
+                onChange={(e) => setExpAmt(parseNum(e.target.value))}
                 className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
               />
             </div>
@@ -398,10 +398,10 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
               <div>
                 <label className="block text-[12px] text-[#4B5563] mb-1">Nominal Bayar (Rp) *</label>
                 <input
-                  type="number"
-                  min={1}
-                  value={settleAmt}
-                  onChange={(e) => setSettleAmt(Number(e.target.value))}
+                  type="text"
+                  inputMode="numeric"
+                  value={fmtNum(settleAmt)}
+                  onChange={(e) => setSettleAmt(parseNum(e.target.value))}
                   className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
                 />
               </div>

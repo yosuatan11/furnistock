@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Database, FileSpreadsheet, TrendingUp, Wallet } from 'lucide-react'
-import { api, rp, todayWIB, type DailyReport, type MonthlyReport } from '../api'
+import { api, fmtNum, rp, todayWIB, type DailyReport, type MonthlyReport } from '../api'
 import { dict, type Lang } from '../i18n'
 
 interface ReportsViewProps {
@@ -138,7 +138,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                 {rp(daily.total_sales)}
               </div>
               <div className="text-xs text-[#4B5563] mt-0.5 tabular">
-                {daily.total_units_sold} unit terjual
+                {fmtNum(daily.total_units_sold)} unit terjual
               </div>
             </div>
 
@@ -308,7 +308,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                       {monthly.by_category.map((c) => (
                         <tr key={c.category} className="border-b border-[#E8ECF2] last:border-none">
                           <td className="py-2.5 pr-3 font-medium text-[#111827]">{c.category}</td>
-                          <td className="py-2.5 px-3 text-right tabular">{c.qty_sold}</td>
+                          <td className="py-2.5 px-3 text-right tabular">{fmtNum(c.qty_sold)}</td>
                           <td className="py-2.5 px-3 text-right tabular font-medium">{rp(c.total_sales)}</td>
                           <td className="py-2.5 pl-3 text-right tabular font-semibold text-[#16A34A]">
                             {rp(c.gross_profit)}
@@ -328,7 +328,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                       <div>
                         <div className="text-[13px] font-bold text-[#111827]">{c.category}</div>
                         <div className="text-xs text-[#5B6472] tabular">
-                          {c.qty_sold} unit terjual
+                          {fmtNum(c.qty_sold)} unit terjual
                         </div>
                       </div>
                       <div className="text-right">

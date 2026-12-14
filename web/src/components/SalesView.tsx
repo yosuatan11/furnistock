@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, EyeOff, Plus, Printer, Search, Trash2, Copy } from 'lucide-react'
-import { api, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
+import { api, fmtNum, parseNum, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -207,7 +207,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
     const itemLines = itemsList
       .map((i, idx) => {
         const variant = i.variant_name && i.variant_name !== 'Standard' ? ` (${i.variant_name})` : ''
-        return `${idx + 1}. *${i.product_name}${variant}*\n   ${i.qty} ${i.unit} × ${rp(i.sell_price)} = *${rp(i.subtotal_sell)}*`
+        return `${idx + 1}. *${i.product_name}${variant}*\n   ${fmtNum(i.qty)} ${i.unit} × ${rp(i.sell_price)} = *${rp(i.subtotal_sell)}*`
       })
       .join('\n')
     const payLines =
@@ -310,7 +310,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         <div className="text-xs text-[#5B6472]">
                           {v.code} · Stok:{' '}
                           <strong className={v.current_stock <= 0 ? 'text-[#DC2626]' : ''}>
-                            {v.current_stock} {v.unit}
+                            {fmtNum(v.current_stock)} {v.unit}
                           </strong>
                         </div>
                       </div>
@@ -420,7 +420,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                             −
                           </button>
                           <span className="flex-1 text-center text-[13px] font-semibold tabular">
-                            {l.qty}
+                            {fmtNum(l.qty)}
                           </span>
                           <button
                             type="button"
@@ -445,11 +445,11 @@ export const SalesView: React.FC<SalesViewProps> = ({
                           Harga Jual (Acuan: {rp(l.variant.default_sell_price)})
                         </label>
                         <input
-                          type="number"
-                          min={0}
-                          value={l.sellPrice}
+                          type="text"
+                  inputMode="numeric"
+                          value={fmtNum(l.sellPrice)}
                           onChange={(e) => {
-                            const val = Math.max(0, Number(e.target.value) || 0)
+                            const val = Math.max(0, parseNum(e.target.value) || 0)
                             setLines((prev) =>
                               prev.map((x, i) => (i === idx ? { ...x, sellPrice: val } : x))
                             )
@@ -551,12 +551,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   <option value="qris">QRIS</option>
                 </select>
                 <input
-                  type="number"
-                  min={0}
-                  value={pm.amount}
+                  type="text"
+                  inputMode="numeric"
+                  value={fmtNum(pm.amount)}
                   onChange={(e) => {
                     setPreset('custom')
-                    const amt = Math.max(0, Number(e.target.value) || 0)
+                    const amt = Math.max(0, parseNum(e.target.value) || 0)
                     setPayments((prev) =>
                       prev.map((x, i) => (i === idx ? { ...x, amount: amt } : x))
                     )
@@ -657,7 +657,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     <td className="py-2.5 px-3 tabular text-[#4B5563]">{s.sale_date}</td>
                     <td className="py-2.5 px-3">{s.customer_name}</td>
                     <td className="py-2.5 px-3 text-[12px] text-[#4B5563]">
-                      {s.items.map((i) => `${i.product_name} (${i.qty})`).join(', ')}
+                      {s.items.map((i) => `${i.product_name} (${fmtNum(i.qty)})`).join(', ')}
                     </td>
                     <td className="py-2.5 px-3 text-right tabular font-semibold">
                       {rp(s.total_amount)}
@@ -750,7 +750,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                 </div>
 
                 <div className="text-[12px] text-[#4B5563]">
-                  {s.items.map((i) => `${i.product_name} (${i.qty})`).join(', ')}
+                  {s.items.map((i) => `${i.product_name} (${fmtNum(i.qty)})`).join(', ')}
                 </div>
 
                 <div className="flex items-center justify-between pt-1 border-t border-[#E8ECF2]">
@@ -833,7 +833,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         {it.variant_name && it.variant_name !== 'Standard' ? ` (${it.variant_name})` : ''}
                       </div>
                       <div className="text-xs text-[#6B7280] tabular">
-                        {it.qty} {it.unit} × {rp(it.sell_price)}
+                        {fmtNum(it.qty)} {it.unit} × {rp(it.sell_price)}
                       </div>
                     </div>
                     <div className="font-semibold tabular whitespace-nowrap">

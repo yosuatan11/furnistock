@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import {
   api,
+  fmtNum,
+  parseNum,
   rp,
   todayWIB,
   type DashboardData,
@@ -395,12 +397,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div
                           className="w-2 rounded-t-full bg-[#F59E0B] opacity-85 transition-all"
                           style={{ height: `${pt.stock_in_qty > 0 ? inH : 4}%` }}
-                          title={`Masuk: ${pt.stock_in_qty} unit`}
+                          title={`Masuk: ${fmtNum(pt.stock_in_qty)} unit`}
                         />
                         <div
                           className="w-2 rounded-t-full bg-[#8B5CF6] opacity-85 transition-all"
                           style={{ height: `${pt.stock_out_qty > 0 ? outH : 4}%` }}
-                          title={`Keluar: ${pt.stock_out_qty} unit`}
+                          title={`Keluar: ${fmtNum(pt.stock_out_qty)} unit`}
                         />
                         <div
                           className={`w-2.5 rounded-t-full transition-all ${
@@ -470,11 +472,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </label>
               <div className="flex items-center gap-2">
                 <input
-                  type="number"
-                  min={100000}
-                  step={500000}
-                  value={targetInput}
-                  onChange={(e) => setTargetInput(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={fmtNum(targetInput)}
+                  onChange={(e) => setTargetInput(e.target.value.replace(/\D/g, ''))}
                   className="flex-1 px-3 py-1.5 rounded-lg border border-[#D1D5DB] text-[13px] tabular bg-white"
                   autoFocus
                 />
@@ -654,7 +655,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="text-[12.5px] font-bold text-[#111827] tabular">
                       {formatCompactRp(p.total_sales)}
                     </div>
-                    <div className="text-[11px] text-[#5B6472] tabular">{p.qty_sold} Terjual</div>
+                    <div className="text-[11px] text-[#5B6472] tabular">{fmtNum(p.qty_sold)} Terjual</div>
                   </div>
                 </div>
               ))}
@@ -783,7 +784,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {rp(c.total_sales)}
                 </div>
                 <div className="text-xs text-[#5B6472] tabular space-y-0.5 sm:space-y-0">
-                  <span className="block sm:inline">{c.qty_sold} unit</span>
+                  <span className="block sm:inline">{fmtNum(c.qty_sold)} unit</span>
                   <span className="hidden sm:inline"> · </span>
                   <span className="block sm:inline text-[#16A34A] font-medium">
                     Laba {rp(c.gross_profit)}
