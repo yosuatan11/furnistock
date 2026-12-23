@@ -187,9 +187,24 @@ CREATE TABLE IF NOT EXISTS settings (
 	if err != nil {
 		return err
 	}
-	// Safe additive migration for soft-deleting/archiving variants
-	if _, err := s.db.Exec(`ALTER TABLE product_variants ADD COLUMN deleted_at TEXT`); err != nil {
-		if !strings.Contains(err.Error(), "duplicate column") {
+	if _, err := s.db.Exec(purchaseSchema); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(opnameDraftSchema); err != nil {
+		return err
+	}
+	for _, stmt := range purchaseVoidColumns {
+		if _, err := s.db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
+	}
+	// Safe additive migrations: archiving, then variation options (JSON).
+	for _, stmt := range []string{
+		`ALTER TABLE product_variants ADD COLUMN deleted_at TEXT`,
+		`ALTER TABLE products ADD COLUMN options TEXT NOT NULL DEFAULT '[]'`,
+		`ALTER TABLE product_variants ADD COLUMN option_values TEXT NOT NULL DEFAULT '[]'`,
+	} {
+		if _, err := s.db.Exec(stmt); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return err
 		}
 	}

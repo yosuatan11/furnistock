@@ -12,7 +12,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-func (s *SQLiteStore) Authenticate(ctx context.Context, username, password string) (User, string, error) {
+// Authenticate checks the credentials and opens a session that lasts ttl.
+func (s *SQLiteStore) Authenticate(ctx context.Context, username, password string, ttl time.Duration) (User, string, error) {
 	uname := strings.TrimSpace(strings.ToLower(username))
 	if uname == "" || password == "" {
 		return User{}, "", ErrUnauthorized
@@ -41,7 +42,7 @@ func (s *SQLiteStore) Authenticate(ctx context.Context, username, password strin
 	}
 	token := hex.EncodeToString(buf)
 	now := time.Now()
-	expires := now.Add(30 * 24 * time.Hour)
+	expires := now.Add(ttl)
 
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)`,

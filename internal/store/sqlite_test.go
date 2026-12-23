@@ -27,7 +27,7 @@ func TestPhase1AuthAndUsers(t *testing.T) {
 	}
 
 	// Authenticate owner
-	u, token, err := st.Authenticate(ctx, "admin", "furnistock123")
+	u, token, err := st.Authenticate(ctx, "admin", "furnistock123", time.Hour)
 	if err != nil {
 		t.Fatalf("Authenticate admin: %v", err)
 	}
@@ -45,10 +45,10 @@ func TestPhase1AuthAndUsers(t *testing.T) {
 	if err := st.ChangePassword(ctx, u.ID, "furnistock123", "newpass123"); err != nil {
 		t.Fatalf("ChangePassword: %v", err)
 	}
-	if _, _, err := st.Authenticate(ctx, "admin", "furnistock123"); err == nil {
+	if _, _, err := st.Authenticate(ctx, "admin", "furnistock123", time.Hour); err == nil {
 		t.Fatalf("old password should fail")
 	}
-	if _, _, err := st.Authenticate(ctx, "admin", "newpass123"); err != nil {
+	if _, _, err := st.Authenticate(ctx, "admin", "newpass123", time.Hour); err != nil {
 		t.Fatalf("new password should succeed: %v", err)
 	}
 
@@ -481,5 +481,43 @@ func TestDateWIBDiniHari(t *testing.T) {
 	}
 	if got := dateWIB(time.Date(2026, 12, 15, 16, 30, 0, 0, time.UTC)); got != "2026-12-15" {
 		t.Fatalf("dateWIB 23:30 WIB = %s, mau 2026-12-15", got)
+	}
+}
+
+// Staff never see cost_price, so their edits and stock-ins must not change it.
+func TestCostPriceProtectedFromStaffWrites(t *testing.T) {
+	st, err := NewSQLiteStore(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+
+	p, err := st.CreateProduct(ctx, CreateProductInput{
+		Name: "Kursi Tes", Category: "Kursi", Unit: "Unit", Code: "KRS-TES",
+		CostPrice: 1000000, DefaultSellPrice: 1500000, InitialStock: 2,
+	})
+	if err != nil {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+	vid := p.Variants[0].ID
+
+	v, err := st.UpdateVariant(ctx, vid, UpdateVariantInput{
+		ProductName: "Kursi Tes", Category: "Kursi", Unit: "Unit",
+		CostPrice: 0, DefaultSellPrice: 1600000, KeepCostPrice: true,
+	})
+	if err != nil {
+		t.Fatalf("UpdateVariant: %v", err)
+	}
+	if v.CostPrice != 1000000 || v.DefaultSellPrice != 1600000 {
+		t.Fatalf("staff edit: cost=%d sell=%d, want cost 1000000 sell 1600000", v.CostPrice, v.DefaultSellPrice)
+	}
+
+	_, v, err = st.RecordStockMovement(ctx, RecordStockInput{VariantID: vid, Type: "in", Qty: 2, UnitCost: 0, UpdateCostPrice: true})
+	if err != nil {
+		t.Fatalf("RecordStockMovement: %v", err)
+	}
+	if v.CostPrice != 1000000 || v.CurrentStock != 4 {
+		t.Fatalf("zero-cost stock in: cost=%d stock=%d, want 1000000 and 4", v.CostPrice, v.CurrentStock)
 	}
 }

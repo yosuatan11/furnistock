@@ -1,10 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
-import { api, daysPast, fmtNum, parseNum, rp, todayWIB, waUrl, type Expense, type ExpenseCategory, type Sale } from '../api'
+import React, { useEffect, useState } from 'react'
+import { BadgeCheck, Check, Pencil, Plus, Tags, Trash2, Wallet, X } from 'lucide-react'
+import { api, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
+import { MobileFab } from './ui/MobileFab'
+import { Tabs } from './ui/Tabs'
+import { EmptyState } from './ui/EmptyState'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
-import { SavingLabel } from './Spinner'
-import { registerDirty } from '../dirty'
+import { DatePicker } from './DatePicker'
+import { Field, Modal, MoneyInput, btnPrimary, btnSecondary, inputCls } from './ui/Modal'
+import { Select } from './ui/Select'
+
+const iconBtn = 'w-9 h-9 rounded-lg grid place-items-center text-[#556270] hover:bg-[#F3F5F7] hover:text-[#16202A] cursor-pointer'
 
 interface FinanceViewProps {
   receivables: Sale[]
@@ -17,7 +23,6 @@ interface FinanceViewProps {
   onExpenseDeleted?: (id: number) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
-  onError?: (msg: string) => void
 }
 
 const todayStr = todayWIB
@@ -33,7 +38,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   onExpenseDeleted,
   onRefresh,
   onToast,
-  onError,
 }) => {
   const t = dict[lang]
   const [settleTarget, setSettleTarget] = useState<Sale | null>(null)
@@ -53,6 +57,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [editingCatId, setEditingCatId] = useState<number | null>(null)
   const [editingCatName, setEditingCatName] = useState('')
   const [delExpTarget, setDelExpTarget] = useState<Expense | null>(null)
+  const [tab, setTab] = useState<'receivables' | 'expenses'>('receivables')
+  const [expOpen, setExpOpen] = useState(false)
   const [delExpCatTarget, setDelExpCatTarget] = useState<ExpenseCategory | null>(null)
 
   useEffect(() => {
@@ -62,53 +68,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   }, [expenseCategories, expCat])
 
   const totalPiutang = receivables.reduce((s, r) => s + r.remaining, 0)
-
-  // Piutang diurutkan paling mendesak: lewat jatuh tempo terlama dulu,
-  // lalu yang tanpa jatuh tempo berdasarkan umur nota.
-  const sortedReceivables = useMemo(() => {
-    const overdueDays = (r: Sale) => (r.due_date ? daysPast(r.due_date) : -9999 + daysPast(r.sale_date))
-    return [...receivables].sort((a, b) => overdueDays(b) - overdueDays(a))
-  }, [receivables])
-
-  const overdueBadge = (r: Sale) => {
-    if (r.due_date) {
-      const d = daysPast(r.due_date)
-      if (d > 0)
-        return (
-          <span className="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#DC2626] text-white tabular">
-            Lewat {d} hari
-          </span>
-        )
-      if (d === 0)
-        return (
-          <span className="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#F59E0B] text-white">
-            Jatuh tempo hari ini
-          </span>
-        )
-      return <span className="text-xs text-[#5B6472] tabular">Jatuh tempo {r.due_date}</span>
-    }
-    const age = daysPast(r.sale_date)
-    return age > 0 ? (
-      <span className="text-xs text-[#5B6472] tabular">Umur piutang {age} hari</span>
-    ) : null
-  }
-
-  const waReminder = (r: Sale) =>
-    waUrl(
-      r.customer_phone,
-      `Halo ${r.customer_name || 'Bapak/Ibu'}, kami dari FurniStock mengingatkan sisa piutang nota ${r.invoice_no} sebesar ${rp(r.remaining)}${r.due_date ? ` dengan jatuh tempo ${r.due_date}` : ''}. Mohon konfirmasinya, terima kasih.`
-    )
-
-  const dirtyStateRef = useRef({ expDesc: '', expAmt: 0 })
-  dirtyStateRef.current = { expDesc, expAmt }
-  useEffect(
-    () =>
-      registerDirty(
-        'finance',
-        () => dirtyStateRef.current.expDesc.trim() !== '' || dirtyStateRef.current.expAmt > 0
-      ),
-    []
-  )
 
   const openSettle = (s: Sale) => {
     setSettleTarget(s)
@@ -145,7 +104,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
   const handleAddExpense = async () => {
     if (!expDesc.trim() || expAmt <= 0) {
-      ;(onError ?? onToast)('Keterangan dan nominal wajib diisi')
+      setErr('Keterangan dan nominal wajib diisi')
       return
     }
     setSaving(true)
@@ -159,472 +118,490 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         payment_method: expMethod,
       })
       onExpenseCreated?.(created)
+      setExpOpen(false)
+      setTab('expenses')
       setExpDesc('')
       setExpAmt(0)
       onToast('Pengeluaran toko dicatat')
       void onRefresh()
     } catch (e) {
-      ;(onError ?? onToast)(e instanceof Error ? e.message : 'Gagal mencatat pengeluaran')
+      setErr(e instanceof Error ? e.message : 'Gagal mencatat pengeluaran')
     } finally {
       setSaving(false)
     }
   }
 
+  const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
+  const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const METHOD: Record<string, string> = { cash: 'Tunai', transfer: 'Transfer', qris: 'QRIS' }
+  const month = todayStr().slice(0, 7)
+  const expMonth = expenses.filter((e) => e.expense_date.startsWith(month)).reduce((s, e) => s + e.amount, 0)
+  const openExpense = () => {
+    setExpDate(todayStr())
+    setExpDesc('')
+    setExpAmt(0)
+    setExpMethod('cash')
+    setErr('')
+    setExpOpen(true)
+  }
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      {!(tab === 'expenses' && expenses.length === 0) && <MobileFab icon={Plus} label={lang === 'id' ? 'Catat pengeluaran' : 'Add expense'} onClick={openExpense} />}
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            {t.finance_title}
-          </h1>
-          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
-            {t.finance_subtitle}
+          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{t.finance_title}</h1>
+          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+            {lang === 'id' ? 'Belum dibayar pelanggan' : 'Owed by customers'} <span className="font-medium text-[#B45309] tabular">{rp(totalPiutang)}</span> ·{' '}
+            {lang === 'id' ? 'pengeluaran bulan ini' : 'spent this month'} <span className="font-medium text-[#16202A] tabular">{rp(expMonth)}</span>
           </p>
         </div>
-        <span className="px-3 py-1.5 rounded-full bg-[#FFFBEB] text-[#D97706] text-[12px] font-semibold tabular">
-          Total Piutang: {rp(totalPiutang)}
-        </span>
+        <button type="button" onClick={openExpense} className={`${btnPrimary} max-md:hidden`}>
+          <Plus size={15} />
+          {lang === 'id' ? 'Catat pengeluaran' : 'Add expense'}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_1fr] gap-4 items-start">
-        {/* Piutang Pelanggan */}
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-          <h2 className="text-[14.5px] font-bold mb-3">Daftar Piutang / Kredit Pelanggan</h2>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
-                  <th className="py-2.5 px-3">Nota</th>
-                  <th className="py-2.5 px-3">Pelanggan</th>
-                  <th className="py-2.5 px-3 text-right">Total</th>
-                  <th className="py-2.5 px-3 text-right">Sisa Piutang</th>
-                  <th className="py-2.5 px-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedReceivables.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-[#5B6472]">
-                      Tidak ada piutang yang belum lunas.
-                    </td>
+      <section className={card}>
+        <Tabs
+          label={lang === 'id' ? 'Piutang dan pengeluaran' : 'Receivables and expenses'}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { key: 'receivables', label: lang === 'id' ? 'Piutang pelanggan' : 'Receivables', count: receivables.length },
+            { key: 'expenses', label: lang === 'id' ? 'Pengeluaran' : 'Expenses', count: expenses.length },
+          ]}
+          right={
+            tab === 'expenses' &&
+            isOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCatName('')
+                  setEditingCatId(null)
+                  setCatModalOpen(true)
+                }}
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12.5px] font-medium text-[#1769AA] hover:bg-[#E3EFF8] cursor-pointer"
+              >
+                <Tags size={14} />
+                {lang === 'id' ? 'Kelola kategori' : 'Categories'}
+              </button>
+            )
+          }
+        />
+
+        {tab === 'receivables' ? (
+          receivables.length === 0 ? (
+            <EmptyState
+              tone="done"
+              icon={BadgeCheck}
+              title={lang === 'id' ? 'Semua nota sudah lunas' : 'Every note is paid'}
+              description={lang === 'id' ? 'Nota dengan DP atau bayar nanti akan muncul di sini sampai dilunasi.' : 'Deposit and pay-later notes show here until settled.'}
+            />
+          ) : (
+            <>
+              <table className="hidden md:table w-full text-[13px]">
+                <thead>
+                  <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                    <th className="py-2.5 pl-5 pr-3 font-medium">{lang === 'id' ? 'Tanggal' : 'Date'}</th>
+                    <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Pelanggan' : 'Customer'}</th>
+                    <th className="py-2.5 px-3 font-medium text-right">Total</th>
+                    <th className="py-2.5 px-3 font-medium text-right">{lang === 'id' ? 'Sudah dibayar' : 'Paid'}</th>
+                    <th className="py-2.5 px-3 font-medium text-right">{lang === 'id' ? 'Sisa' : 'Remaining'}</th>
+                    <th className="py-2.5 pl-3 pr-5" aria-label={lang === 'id' ? 'Aksi' : 'Action'} />
                   </tr>
-                ) : (
-                  sortedReceivables.map((r) => (
-                    <tr key={r.id} className="border-b border-[#E8ECF2]">
-                      <td className="py-2.5 px-3 tabular font-medium">{r.invoice_no}</td>
-                      <td className="py-2.5 px-3">
-                        <div>{r.customer_name}</div>
-                        <div className="text-xs text-[#5B6472] tabular">{r.sale_date}</div>
-                        <div className="mt-0.5">{overdueBadge(r)}</div>
+                </thead>
+                <tbody>
+                  {receivables.map((r) => (
+                    <tr key={r.id} className="border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC]">
+                      <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(r.sale_date)}</td>
+                      <td className="py-3 px-3">
+                        <div className="font-medium text-[#16202A]">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</div>
+                        <div className="text-[11.5px] text-[#556270] font-mono">{r.invoice_no}</div>
                       </td>
-                      <td className="py-2.5 px-3 text-right tabular">{rp(r.total_amount)}</td>
-                      <td className="py-2.5 px-3 text-right tabular font-semibold text-[#DC2626]">
-                        {rp(r.remaining)}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <span className="inline-flex gap-1.5">
-                          {r.customer_phone && (
-                            <a
-                              href={waReminder(r)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[12px] font-medium no-underline"
-                            >
-                              Ingatkan via WA
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => openSettle(r)}
-                            className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
-                          >
-                            Pelunasan
-                          </button>
-                        </span>
+                      <td className="py-3 px-3 text-right tabular text-[#414D5A]">{rp(r.total_amount)}</td>
+                      <td className="py-3 px-3 text-right tabular text-[#414D5A]">{rp(r.paid_amount)}</td>
+                      <td className="py-3 px-3 text-right tabular font-semibold text-[#B45309]">{rp(r.remaining)}</td>
+                      <td className="py-3 pl-3 pr-5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openSettle(r)}
+                          className="h-8 px-3 rounded-lg text-[12.5px] font-medium text-[#1769AA] hover:bg-[#E3EFF8] cursor-pointer whitespace-nowrap"
+                        >
+                          {lang === 'id' ? 'Catat bayar' : 'Record payment'}
+                        </button>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile List Card View */}
-          <div className="md:hidden space-y-2.5">
-            {sortedReceivables.length === 0 ? (
-              <div className="py-6 text-center text-[13px] text-[#5B6472]">
-                Tidak ada piutang yang belum lunas.
-              </div>
-            ) : (
-              sortedReceivables.map((r) => (
-                <div
-                  key={r.id}
-                  className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-[13px] font-bold text-[#111827]">{r.customer_name}</div>
-                      <div className="text-xs text-[#5B6472] tabular">
-                        {r.invoice_no} · {r.sale_date}
-                      </div>
-                      <div className="mt-0.5">{overdueBadge(r)}</div>
-                    </div>
+                  ))}
+                </tbody>
+              </table>
+              <ul className="md:hidden list-none m-0 p-0">
+                {receivables.map((r) => (
+                  <li key={r.id} className="px-4 py-3 border-b border-[#EEF1F4] last:border-b-0 flex items-center gap-3">
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13.5px] font-medium text-[#16202A] truncate">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</span>
+                      <span className="block text-[11.5px] text-[#556270]">
+                        {fmtDate(r.sale_date)} · {lang === 'id' ? 'sisa' : 'due'} <span className="font-semibold text-[#B45309] tabular">{rp(r.remaining)}</span>
+                      </span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => openSettle(r)}
-                      className="px-3 py-1 rounded-lg border border-[#8A94A6] bg-white text-[12px] font-semibold text-[#2584E8] cursor-pointer"
+                      className="h-8 px-3 rounded-lg border border-[#D5DCE3] text-[12.5px] font-medium text-[#1769AA] cursor-pointer shrink-0"
                     >
-                      Pelunasan
+                      {lang === 'id' ? 'Catat bayar' : 'Record'}
                     </button>
-                  </div>
-                  <div className="flex items-center justify-between text-[12px] pt-1 border-t border-[#E8ECF2]">
-                    <span className="text-[#5B6472] tabular">Total: {rp(r.total_amount)}</span>
-                    <span className="font-bold tabular text-[#DC2626]">
-                      Sisa: {rp(r.remaining)}
-                    </span>
-                  </div>
-                  {r.customer_phone && (
-                    <a
-                      href={waReminder(r)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block text-center px-3 py-1.5 rounded-lg bg-[#16A34A] text-white text-[12px] font-semibold no-underline"
-                    >
-                      Ingatkan via WA
-                    </a>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Pengeluaran Toko */}
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-          <h2 className="text-[14.5px] font-bold mb-3">Catat Pengeluaran Toko</h2>
-          <div className="grid grid-cols-2 gap-2.5 mb-2.5">
-            <div>
-              <label className="block text-[12px] text-[#4B5563] mb-1">Tanggal *</label>
-              <input
-                type="date"
-                value={expDate}
-                onChange={(e) => setExpDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] tabular"
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-[12px] text-[#4B5563]">Kategori</label>
-                {isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewCatName('')
-                      setEditingCatId(null)
-                      setCatModalOpen(true)
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2584E8] hover:underline bg-transparent border-0 cursor-pointer"
-                  >
-                    <Tags size={11} />
-                    Kelola Kategori
-                  </button>
-                )}
-              </div>
-              <select
-                value={expCat}
-                onChange={(e) => setExpCat(e.target.value)}
-                className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] bg-white"
-              >
-                {expenseCategories.length === 0 ? (
-                  <option value="Operasional">Operasional</option>
-                ) : (
-                  expenseCategories.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          </div>
-          <div className="mb-2.5">
-            <label className="block text-[12px] text-[#4B5563] mb-1">Keterangan *</label>
-            <input
-              type="text"
-              value={expDesc}
-              onChange={(e) => setExpDesc(e.target.value)}
-              placeholder="Bensin armada kirim + uang kuli"
-              className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 mb-3">
-            <div>
-              <label className="block text-[12px] text-[#4B5563] mb-1">Nominal (Rp) *</label>
-              <input
-                type="text"
-                  inputMode="numeric"
-                value={fmtNum(expAmt)}
-                onChange={(e) => setExpAmt(parseNum(e.target.value))}
-                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] text-[#4B5563] mb-1">Sumber Dana</label>
-              <select
-                value={expMethod}
-                onChange={(e) => setExpMethod(e.target.value as 'cash' | 'transfer')}
-                className="w-full px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
-              >
-                <option value="cash">Cash / Tunai</option>
-                <option value="transfer">Transfer Bank</option>
-              </select>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleAddExpense}
-            className="w-full py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold mb-4 cursor-pointer"
-          >
-            <SavingLabel saving={saving} label="Simpan Pengeluaran" />
-          </button>
-
-          <div className="border-t border-[#E8ECF2] pt-3">
-            <div className="text-[12px] font-semibold text-[#5B6472] mb-2">
-              Riwayat Pengeluaran Terbaru
-            </div>
-            <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
-              {expenses.length === 0 ? (
-                <div className="text-[12.5px] text-[#5B6472]">Belum ada pengeluaran.</div>
-              ) : (
-                expenses.map((ex) => (
-                  <div
-                    key={ex.id}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E8ECF2]"
-                  >
-                    <div>
-                      <div className="text-[12.5px] font-semibold">{ex.description}</div>
-                      <div className="text-xs text-[#5B6472]">
-                        {ex.category} · {ex.payment_method.toUpperCase()} · {ex.expense_date}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5">
-                      <strong className="text-[12.5px] tabular text-[#DC2626]">{rp(ex.amount)}</strong>
-                      {isOwner && (
+                  </li>
+                ))}
+              </ul>
+            </>
+          )
+        ) : expenses.length === 0 ? (
+          <EmptyState
+            icon={Wallet}
+            title={lang === 'id' ? 'Belum ada pengeluaran' : 'No expenses yet'}
+            description={
+              lang === 'id'
+                ? 'Catat biaya toko seperti bensin, listrik, atau upah kuli supaya laba bersih di laporan akurat.'
+                : 'Record store costs so net profit in reports is accurate.'
+            }
+            action={
+              <button type="button" onClick={openExpense} className={btnPrimary}>
+                <Plus size={15} />
+                {lang === 'id' ? 'Catat pengeluaran' : 'Add expense'}
+              </button>
+            }
+          />
+        ) : (
+          <>
+            <table className="hidden md:table w-full text-[13px]">
+              <thead>
+                <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                  <th className="py-2.5 pl-5 pr-3 font-medium">{lang === 'id' ? 'Tanggal' : 'Date'}</th>
+                  <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Keterangan' : 'Description'}</th>
+                  <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Kategori' : 'Category'}</th>
+                  <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Dibayar dari' : 'Paid from'}</th>
+                  <th className="py-2.5 px-3 font-medium text-right">{lang === 'id' ? 'Nominal' : 'Amount'}</th>
+                  {isOwner && <th className="py-2.5 pl-3 pr-5 w-[52px]" aria-label={lang === 'id' ? 'Aksi' : 'Action'} />}
+                </tr>
+              </thead>
+              <tbody>
+                {expenses.map((ex) => (
+                  <tr key={ex.id} className="border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC]">
+                    <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(ex.expense_date)}</td>
+                    <td className="py-3 px-3 text-[#16202A]">{ex.description}</td>
+                    <td className="py-3 px-3 text-[#414D5A]">{ex.category}</td>
+                    <td className="py-3 px-3 text-[#414D5A]">{METHOD[ex.payment_method] ?? ex.payment_method}</td>
+                    <td className="py-3 px-3 text-right tabular font-medium text-[#16202A]">{rp(ex.amount)}</td>
+                    {isOwner && (
+                      <td className="py-3 pl-3 pr-5 text-right">
                         <button
                           type="button"
                           onClick={() => setDelExpTarget(ex)}
-                          className="text-xs text-[#5B6472] hover:text-[#DC2626] bg-transparent border-0 cursor-pointer"
+                          aria-label={lang === 'id' ? `Hapus ${ex.description}` : `Delete ${ex.description}`}
+                          className="w-8 h-8 inline-grid place-items-center rounded-lg text-[#556270] hover:bg-[#FEF2F2] hover:text-[#B91C1C] cursor-pointer"
                         >
-                          Hapus
+                          <Trash2 size={15} />
                         </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Modal Pelunasan Piutang */}
-      {settleTarget && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[380px] p-5">
-            <h3 className="text-[15px] font-bold mb-1">
-              Pelunasan · {settleTarget.invoice_no}
-            </h3>
-            <p className="text-[12px] text-[#5B6472] mb-3">
-              {settleTarget.customer_name} · Sisa piutang {rp(settleTarget.remaining)}
-            </p>
-            {err && (
-              <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
-                {err}
-              </div>
-            )}
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="block text-[12px] text-[#4B5563] mb-1">Tanggal Bayar *</label>
-                <input
-                  type="date"
-                  value={settleDate}
-                  onChange={(e) => setSettleDate(e.target.value)}
-                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
-                />
-              </div>
-              <div>
-                <label className="block text-[12px] text-[#4B5563] mb-1">Metode *</label>
-                <select
-                  value={settleMethod}
-                  onChange={(e) => setSettleMethod(e.target.value as 'cash' | 'transfer' | 'qris')}
-                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] bg-white"
-                >
-                  <option value="transfer">Transfer Bank</option>
-                  <option value="cash">Cash / Tunai</option>
-                  <option value="qris">QRIS</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[12px] text-[#4B5563] mb-1">Nominal Bayar (Rp) *</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={fmtNum(settleAmt)}
-                  onChange={(e) => setSettleAmt(parseNum(e.target.value))}
-                  className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-4">
-              <button
-                type="button"
-                onClick={() => setSettleTarget(null)}
-                className="px-3.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSettle}
-                className="px-4 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
-              >
-                <SavingLabel saving={saving} label="Simpan Pelunasan" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Kelola Kategori Pengeluaran (Owner, Soft Delete) */}
-      {catModalOpen && isOwner && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[440px] p-5">
-            <h3 className="text-[16px] font-bold m-0 mb-1">Kategori Pengeluaran</h3>
-            <p className="text-[12px] text-[#5B6472] mb-3">
-              Hapus bersifat soft delete: kategori hilang dari pilihan baru, histori pengeluaran lama tetap aman.
-            </p>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault()
-                const clean = newCatName.trim()
-                if (!clean) return
-                try {
-                  await api.createExpenseCategory(clean)
-                  setNewCatName('')
-                  onToast(`Kategori "${clean}" ditambahkan`)
-                  await onRefresh()
-                } catch (err) {
-                  (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menambah kategori')
-                }
-              }}
-              className="flex gap-2 mb-3"
-            >
-              <input
-                type="text"
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="Nama kategori pengeluaran..."
-                className="flex-1 px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
-              />
-              <button
-                type="submit"
-                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
-              >
-                Tambah
-              </button>
-            </form>
-
-            <div className="divide-y divide-[#E8ECF2] border border-[#E8ECF2] rounded-xl max-h-60 overflow-y-auto">
-              {expenseCategories.map((c) => (
-                <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
-                  {editingCatId === c.id ? (
-                    <div className="flex items-center gap-1.5 flex-1">
-                      <input
-                        type="text"
-                        value={editingCatName}
-                        onChange={(e) => setEditingCatName(e.target.value)}
-                        className="flex-1 px-2 py-1 border border-[#8A94A6] rounded text-[12.5px]"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await api.updateExpenseCategory(c.id, editingCatName)
-                            setEditingCatId(null)
-                            onToast('Kategori diperbarui')
-                            await onRefresh()
-                          } catch (err) {
-                            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal mengubah kategori')
-                          }
-                        }}
-                        className="p-1 rounded text-[#16A34A] hover:bg-[#ECFDF3] cursor-pointer"
-                        title="Simpan"
-                      >
-                        <Check size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingCatId(null)}
-                        className="p-1 rounded text-[#5B6472] hover:bg-[#F8FAFC] cursor-pointer"
-                        title="Batal"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <span>{c.name}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingCatId(c.id)
-                            setEditingCatName(c.name)
-                          }}
-                          className="p-1 rounded text-[#5B6472] hover:text-[#2584E8] cursor-pointer"
-                          title="Ubah nama kategori"
-                        >
-                          <Pencil size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDelExpCatTarget(c)}
-                          className="p-1 rounded text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
-                          title="Soft delete kategori"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </span>
-                    </>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ul className="md:hidden list-none m-0 p-0">
+              {expenses.map((ex) => (
+                <li key={ex.id} className="px-4 py-3 border-b border-[#EEF1F4] last:border-b-0 flex items-center gap-3">
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[13.5px] text-[#16202A] truncate">{ex.description}</span>
+                    <span className="block text-[11.5px] text-[#556270] truncate">
+                      {fmtDate(ex.expense_date)} · {ex.category} · {METHOD[ex.payment_method] ?? ex.payment_method}
+                    </span>
+                  </span>
+                  <span className="text-[13px] font-medium tabular text-[#16202A] shrink-0">{rp(ex.amount)}</span>
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => setDelExpTarget(ex)}
+                      aria-label={lang === 'id' ? `Hapus ${ex.description}` : `Delete ${ex.description}`}
+                      className="w-8 h-8 grid place-items-center rounded-lg text-[#556270] hover:text-[#B91C1C] cursor-pointer shrink-0"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   )}
-                </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {/* Catat pengeluaran */}
+      <Modal
+        open={expOpen}
+        onClose={() => setExpOpen(false)}
+        title={lang === 'id' ? 'Catat pengeluaran' : 'Add expense'}
+        subtitle={lang === 'id' ? 'Biaya toko seperti bensin, listrik, atau upah kuli' : 'Store costs such as fuel, power or labour'}
+        footer={
+          <>
+            <button type="button" onClick={() => setExpOpen(false)} className={btnSecondary}>
+              {lang === 'id' ? 'Batal' : 'Cancel'}
+            </button>
+            <button type="button" disabled={saving} onClick={() => void handleAddExpense()} className={btnPrimary}>
+              {saving ? (lang === 'id' ? 'Menyimpan...' : 'Saving...') : lang === 'id' ? 'Simpan' : 'Save'}
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {err && !settleTarget && <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-[12.5px]">{err}</div>}
+          <Field label={lang === 'id' ? 'Keterangan' : 'Description'} required>
+            {(id) => (
+              <>
+                <input
+                  value={expDesc}
+                  onChange={(e) => setExpDesc(e.target.value)}
+                  id={id}
+                  placeholder={lang === 'id' ? 'mis. Bensin mobil kirim' : 'e.g. Delivery fuel'}
+                  className={inputCls}
+                  autoFocus
+                />
+              </>
+            )}
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={lang === 'id' ? 'Nominal' : 'Amount'} required>
+              {(id) => (
+                <>
+                  <MoneyInput id={id} value={expAmt} onChange={setExpAmt} aria-label={lang === 'id' ? 'Nominal' : 'Amount'} />
+                </>
+              )}
+            </Field>
+            <Field label={lang === 'id' ? 'Tanggal' : 'Date'} required>
+              {(id) => (
+                <>
+                  <DatePicker value={expDate} onChange={setExpDate} lang={lang} ariaLabel={lang === 'id' ? 'Tanggal' : 'Date'} />
+                </>
+              )}
+            </Field>
+          </div>
+          <Field label={lang === 'id' ? 'Kategori' : 'Category'}>
+            {(id) => (
+              <>
+                <Select
+                  id={id}
+                  value={expCat}
+                  onChange={setExpCat}
+                  options={expenseCategories.length === 0 ? [{ value: 'Operasional', label: 'Operasional' }] : expenseCategories.map((c) => ({ value: c.name, label: c.name }))}
+                />
+              </>
+            )}
+          </Field>
+          <div>
+            <div className="text-[12.5px] font-medium text-[#414D5A] mb-1.5">{lang === 'id' ? 'Dibayar dari' : 'Paid from'}</div>
+            <div className="flex gap-2" role="radiogroup">
+              {(
+                [
+                  ['cash', lang === 'id' ? 'Kas tunai' : 'Cash'],
+                  ['transfer', lang === 'id' ? 'Rekening (transfer)' : 'Bank transfer'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={expMethod === key}
+                  onClick={() => setExpMethod(key)}
+                  className={`h-9 px-4 rounded-[10px] border text-[13px] font-medium cursor-pointer transition-colors ${
+                    expMethod === key ? 'border-[#1769AA] bg-[#E3EFF8] text-[#0F4C7D]' : 'border-[#D5DCE3] bg-white text-[#414D5A] hover:border-[#A4AFBB]'
+                  }`}
+                >
+                  {label}
+                </button>
               ))}
             </div>
-
-            <div className="flex justify-end mt-4">
-              <button
-                type="button"
-                onClick={() => setCatModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl border border-[#8A94A6] text-[12.5px] font-medium cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
           </div>
         </div>
-      )}
+      </Modal>
+
+      {/* Catat pembayaran piutang */}
+      <Modal
+        open={Boolean(settleTarget)}
+        onClose={() => setSettleTarget(null)}
+        size="sm"
+        title={lang === 'id' ? 'Catat pembayaran' : 'Record payment'}
+        subtitle={
+          settleTarget ? `${settleTarget.customer_name || 'Pelanggan umum'} · ${settleTarget.invoice_no} · ${lang === 'id' ? 'sisa' : 'due'} ${rp(settleTarget.remaining)}` : ''
+        }
+        footer={
+          <>
+            <button type="button" onClick={() => setSettleTarget(null)} className={btnSecondary}>
+              {lang === 'id' ? 'Batal' : 'Cancel'}
+            </button>
+            <button type="button" disabled={saving} onClick={() => void handleSettle()} className={btnPrimary}>
+              {saving ? (lang === 'id' ? 'Menyimpan...' : 'Saving...') : lang === 'id' ? 'Simpan pembayaran' : 'Save payment'}
+            </button>
+          </>
+        }
+      >
+        {settleTarget && (
+          <div className="flex flex-col gap-3">
+            {err && <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-[12.5px]">{err}</div>}
+            <Field
+              label={lang === 'id' ? 'Nominal' : 'Amount'}
+              required
+              hint={settleAmt === settleTarget.remaining ? (lang === 'id' ? 'Nota jadi lunas' : 'Note becomes paid') : undefined}
+            >
+              {(id) => (
+                <div className="grid grid-cols-[1fr_auto] gap-2">
+                  <MoneyInput id={id} value={settleAmt} onChange={setSettleAmt} aria-label={lang === 'id' ? 'Nominal' : 'Amount'} />
+                  <button
+                    type="button"
+                    onClick={() => setSettleAmt(settleTarget.remaining)}
+                    className="h-10 px-3 rounded-[10px] border border-[#D5DCE3] bg-white text-[12.5px] font-medium text-[#414D5A] hover:border-[#A4AFBB] cursor-pointer"
+                  >
+                    {lang === 'id' ? 'Lunasi' : 'Pay all'}
+                  </button>
+                </div>
+              )}
+            </Field>
+            <div>
+              <div className="text-[12.5px] font-medium text-[#414D5A] mb-1.5">{lang === 'id' ? 'Bayar pakai' : 'Paid with'}</div>
+              <div className="flex gap-2" role="radiogroup">
+                {(['cash', 'transfer', 'qris'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={settleMethod === m}
+                    onClick={() => setSettleMethod(m)}
+                    className={`h-9 px-4 rounded-[10px] border text-[13px] font-medium cursor-pointer transition-colors ${
+                      settleMethod === m ? 'border-[#1769AA] bg-[#E3EFF8] text-[#0F4C7D]' : 'border-[#D5DCE3] bg-white text-[#414D5A] hover:border-[#A4AFBB]'
+                    }`}
+                  >
+                    {METHOD[m]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Field label={lang === 'id' ? 'Tanggal bayar' : 'Payment date'} required>
+              {(id) => (
+                <>
+                  <DatePicker value={settleDate} onChange={setSettleDate} lang={lang} ariaLabel={lang === 'id' ? 'Tanggal bayar' : 'Payment date'} />
+                </>
+              )}
+            </Field>
+          </div>
+        )}
+      </Modal>
+
+      {/* Expense categories (owner). Deleting hides a category from new entries; old expenses keep it. */}
+      <Modal
+        open={catModalOpen && isOwner}
+        onClose={() => {
+          setCatModalOpen(false)
+          setEditingCatId(null)
+        }}
+        title={lang === 'id' ? 'Kategori pengeluaran' : 'Expense categories'}
+        subtitle={lang === 'id' ? 'Kategori yang dihapus hilang dari pilihan, pengeluaran lama tetap aman.' : 'Deleted categories disappear from the picker; past expenses stay.'}
+        size="sm"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault()
+            const clean = newCatName.trim()
+            if (!clean) return
+            try {
+              await api.createExpenseCategory(clean)
+              setNewCatName('')
+              onToast(lang === 'id' ? `Kategori "${clean}" ditambahkan` : `Category "${clean}" added`)
+              await onRefresh()
+            } catch (err) {
+              onToast(err instanceof Error ? err.message : 'Gagal menambah kategori')
+            }
+          }}
+          className="flex gap-2 mb-3"
+        >
+          <input
+            type="text"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            placeholder={lang === 'id' ? 'mis. Bensin' : 'e.g. Fuel'}
+            aria-label={lang === 'id' ? 'Nama kategori baru' : 'New category name'}
+            className={`${inputCls} flex-1`}
+          />
+          <button type="submit" disabled={!newCatName.trim()} className={btnPrimary}>
+            <Plus size={15} />
+            {lang === 'id' ? 'Tambah' : 'Add'}
+          </button>
+        </form>
+
+        <ul className="m-0 p-0 list-none divide-y divide-[#E3E8EE] border border-[#E3E8EE] rounded-xl">
+          {expenseCategories.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2 pl-3 pr-1.5 min-h-12 text-[13px]">
+              {editingCatId === c.id ? (
+                <form
+                  className="flex items-center gap-1.5 flex-1 py-1.5"
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    try {
+                      await api.updateExpenseCategory(c.id, editingCatName)
+                      setEditingCatId(null)
+                      onToast(lang === 'id' ? 'Kategori diperbarui' : 'Category updated')
+                      await onRefresh()
+                    } catch (err) {
+                      onToast(err instanceof Error ? err.message : 'Gagal mengubah kategori')
+                    }
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={editingCatName}
+                    onChange={(e) => setEditingCatName(e.target.value)}
+                    aria-label={lang === 'id' ? 'Nama kategori' : 'Category name'}
+                    className={`${inputCls} flex-1 !h-9`}
+                  />
+                  <button type="submit" aria-label={lang === 'id' ? 'Simpan' : 'Save'} className={iconBtn}>
+                    <Check size={15} />
+                  </button>
+                  <button type="button" onClick={() => setEditingCatId(null)} aria-label={lang === 'id' ? 'Batal' : 'Cancel'} className={iconBtn}>
+                    <X size={15} />
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <span className="text-[#16202A]">{c.name}</span>
+                  <span className="inline-flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCatId(c.id)
+                        setEditingCatName(c.name)
+                      }}
+                      aria-label={lang === 'id' ? `Ubah ${c.name}` : `Rename ${c.name}`}
+                      className={iconBtn}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDelExpCatTarget(c)}
+                      aria-label={lang === 'id' ? `Hapus ${c.name}` : `Delete ${c.name}`}
+                      className={`${iconBtn} hover:!text-[#B91C1C]`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Modal>
 
       <ConfirmModal
         open={Boolean(delExpTarget)}
         title="Hapus Pengeluaran?"
-        message={
-          delExpTarget
-            ? `Pengeluaran "${delExpTarget.description}" (${rp(delExpTarget.amount)}) akan dihapus permanen.`
-            : ''
-        }
+        message={delExpTarget ? `Pengeluaran "${delExpTarget.description}" (${rp(delExpTarget.amount)}) akan dihapus permanen.` : ''}
         confirmLabel="Ya, Hapus"
         loading={saving}
         onConfirm={async () => {
@@ -637,7 +614,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             setDelExpTarget(null)
             void onRefresh()
           } catch (err) {
-            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menghapus')
+            onToast(err instanceof Error ? err.message : 'Gagal menghapus')
             setDelExpTarget(null)
           } finally {
             setSaving(false)
@@ -649,11 +626,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       <ConfirmModal
         open={Boolean(delExpCatTarget)}
         title="Nonaktifkan Kategori?"
-        message={
-          delExpCatTarget
-            ? `Kategori "${delExpCatTarget.name}" tidak akan muncul lagi di pilihan input baru, namun histori lama tetap aman.`
-            : ''
-        }
+        message={delExpCatTarget ? `Kategori "${delExpCatTarget.name}" tidak akan muncul lagi di pilihan input baru, namun histori lama tetap aman.` : ''}
         confirmLabel="Ya, Nonaktifkan"
         loading={saving}
         onConfirm={async () => {
@@ -665,7 +638,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             setDelExpCatTarget(null)
             await onRefresh()
           } catch (err) {
-            (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal menghapus kategori')
+            onToast(err instanceof Error ? err.message : 'Gagal menghapus kategori')
             setDelExpCatTarget(null)
           } finally {
             setSaving(false)

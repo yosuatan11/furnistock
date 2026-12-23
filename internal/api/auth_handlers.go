@@ -16,27 +16,37 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Remember bool   `json:"remember"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
 		return
 	}
-	u, token, err := h.store.Authenticate(r.Context(), body.Username, body.Password)
+	// "Ingat saya": a persistent 30-day cookie. Otherwise a browser-session cookie
+	// backed by a short server-side session.
+	ttl := 12 * time.Hour
+	if body.Remember {
+		ttl = 30 * 24 * time.Hour
+	}
+	u, token, err := h.store.Authenticate(r.Context(), body.Username, body.Password, ttl)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 
 	isHTTPS := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
-	http.SetCookie(w, &http.Cookie{
+	cookie := &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   isHTTPS,
 		SameSite: http.SameSiteLaxMode,
-		Expires:  time.Now().Add(30 * 24 * time.Hour),
-	})
+	}
+	if body.Remember {
+		cookie.Expires = time.Now().Add(ttl)
+	}
+	http.SetCookie(w, cookie)
 	writeJSON(w, http.StatusOK, u)
 }
 

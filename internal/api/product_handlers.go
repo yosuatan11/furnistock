@@ -55,6 +55,13 @@ func (h *Handler) deleteCategory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
+// hideCost blanks cost_price for staff, who are not allowed to see it.
+func hideCost(r *http.Request, v *store.ProductVariant) {
+	if currentUser(r).Role != "owner" {
+		v.CostPrice = 0
+	}
+}
+
 func (h *Handler) listProducts(w http.ResponseWriter, r *http.Request) {
 	products, err := h.store.ListProducts(r.Context())
 	if err != nil {
@@ -81,10 +88,19 @@ func (h *Handler) createProduct(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
 		return
 	}
+	if currentUser(r).Role != "owner" {
+		in.CostPrice = 0
+		for i := range in.Variants {
+			in.Variants[i].CostPrice = 0
+		}
+	}
 	p, err := h.store.CreateProduct(r.Context(), in)
 	if err != nil {
 		writeErr(w, err)
 		return
+	}
+	for i := range p.Variants {
+		hideCost(r, &p.Variants[i])
 	}
 	writeJSON(w, http.StatusCreated, p)
 }
@@ -95,12 +111,64 @@ func (h *Handler) createVariant(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
 		return
 	}
+	if currentUser(r).Role != "owner" {
+		in.CostPrice = 0
+	}
 	v, err := h.store.CreateVariant(r.Context(), in)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
+	hideCost(r, &v)
 	writeJSON(w, http.StatusCreated, v)
+}
+
+// createVariants adds several variants (e.g. every size × type combination) in one go.
+func (h *Handler) createVariants(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id barang tidak valid"})
+		return
+	}
+	var body struct {
+		Variants []store.CreateVariantInput `json:"variants"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	if currentUser(r).Role != "owner" {
+		for i := range body.Variants {
+			body.Variants[i].CostPrice = 0
+		}
+	}
+	list, err := h.store.CreateVariants(r.Context(), id, body.Variants)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	for i := range list {
+		hideCost(r, &list[i])
+	}
+	writeJSON(w, http.StatusCreated, list)
+}
+
+func (h *Handler) setProductOptions(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id barang tidak valid"})
+		return
+	}
+	var in store.SetProductOptionsInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	if err := h.store.SetProductOptions(r.Context(), id, in); err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (h *Handler) updateVariant(w http.ResponseWriter, r *http.Request) {
@@ -114,11 +182,13 @@ func (h *Handler) updateVariant(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
 		return
 	}
+	in.KeepCostPrice = currentUser(r).Role != "owner"
 	v, err := h.store.UpdateVariant(r.Context(), id, in)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
+	hideCost(r, &v)
 	writeJSON(w, http.StatusOK, v)
 }
 
@@ -129,10 +199,19 @@ func (h *Handler) recordStockMovement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.CreatedBy = currentUser(r).DisplayName
+	if currentUser(r).Role != "owner" {
+		// Staff cannot see or set cost; the store falls back to the current average.
+		in.UnitCost = 0
+		in.UpdateCostPrice = false
+	}
 	mov, v, err := h.store.RecordStockMovement(r.Context(), in)
 	if err != nil {
 		writeErr(w, err)
 		return
+	}
+	hideCost(r, &v)
+	if currentUser(r).Role != "owner" {
+		mov.UnitCost = 0
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"movement": mov,

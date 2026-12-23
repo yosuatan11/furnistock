@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Eye, EyeOff, Plus, Printer, Search, Trash2, Copy } from 'lucide-react'
-import { api, fmtNum, parseNum, rp, todayWIB, waUrl, type Product, type ProductVariant, type Sale } from '../api'
+import { ArrowLeft, Copy, Eye, EyeOff, Plus, Printer, Search, ShoppingBag, X } from 'lucide-react'
+import { api, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
+import { EmptyState } from './ui/EmptyState'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
-import { SavingLabel } from './Spinner'
-import { registerDirty } from '../dirty'
+import { DatePicker } from './DatePicker'
+import { SaleDetail, SaleList } from './SaleList'
+import { Modal, MoneyInput, QtyInput, btnPrimary, btnSecondary, inputCls } from './ui/Modal'
+import { Select } from './ui/Select'
 
 interface SalesViewProps {
   products: Product[]
@@ -14,7 +17,6 @@ interface SalesViewProps {
   onSaleSaved?: (s: Sale) => void
   onRefresh: () => Promise<void> | void
   onToast: (msg: string) => void
-  onError?: (msg: string) => void
 }
 
 interface DraftLine {
@@ -31,27 +33,19 @@ interface DraftPayment {
 
 const todayStr = todayWIB
 
-export const SalesView: React.FC<SalesViewProps> = ({
-  products,
-  sales,
-  isOwner,
-  lang,
-  onSaleSaved,
-  onRefresh,
-  onToast,
-  onError,
-}) => {
+export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, lang, onSaleSaved, onRefresh, onToast }) => {
   const t = dict[lang]
-  const allVariants = useMemo(() => products.flatMap((p) => p.variants), [products])
+  const tr = (id: string, en: string) => (lang === 'id' ? id : en)
+  const [view, setView] = useState<{ kind: 'list' } | { kind: 'new' } | { kind: 'detail'; sale: Sale }>({ kind: 'list' })
   const [saleDate, setSaleDate] = useState(todayStr)
   const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [dueDate, setDueDate] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([])
-  const [payments, setPayments] = useState<DraftPayment[]>([
-    { method: 'cash', paymentType: 'full', amount: 0 },
-  ])
-  const [preset, setPreset] = useState<'cash' | 'transfer' | 'qris' | 'split' | 'dp' | 'credit' | 'custom'>('cash')
+  // Payment is two questions: how much is paid now (all, part, none), and how (one method, or several).
+  const [payStatus, setPayStatus] = useState<'full' | 'dp' | 'none'>('full')
+  const [method, setMethod] = useState<DraftPayment['method']>('cash')
+  const [dpAmount, setDpAmount] = useState(0)
+  const [cashGiven, setCashGiven] = useState(0)
+  const [splitRows, setSplitRows] = useState<DraftPayment[] | null>(null)
   const [hideCost, setHideCost] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -60,25 +54,14 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [pickerQuery, setPickerQuery] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const pickerRef = useRef<HTMLDivElement>(null)
+  // Products with options are picked value by value (e.g. Ukuran, then Tipe).
+  const [pickProduct, setPickProduct] = useState<Product | null>(null)
+  const [pickVals, setPickVals] = useState<string[]>([])
 
   // WA / Print Modal & Confirm Retur Modal
   const [waSale, setWaSale] = useState<Sale | null>(null)
   const [voidTarget, setVoidTarget] = useState<Sale | null>(null)
   const [voidLoading, setVoidLoading] = useState(false)
-
-  const dirtyStateRef = useRef({ lines: 0, customerName: '', customerPhone: '' })
-  dirtyStateRef.current = { lines: lines.length, customerName, customerPhone }
-  useEffect(
-    () =>
-      registerDirty(
-        'sales',
-        () =>
-          dirtyStateRef.current.lines > 0 ||
-          dirtyStateRef.current.customerName.trim() !== '' ||
-          dirtyStateRef.current.customerPhone.trim() !== ''
-      ),
-    []
-  )
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -90,18 +73,45 @@ export const SalesView: React.FC<SalesViewProps> = ({
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [])
 
-  const pickerMatches = useMemo(() => {
-    const q = pickerQuery.trim().toLowerCase()
-    return allVariants
-      .filter(
-        (v) =>
-          !q ||
-          (v.product_name || '').toLowerCase().includes(q) ||
-          v.variant_name.toLowerCase().includes(q) ||
-          v.code.toLowerCase().includes(q)
-      )
-      .slice(0, 6)
-  }, [allVariants, pickerQuery])
+  /** Every word must match somewhere, so "royal 160 full" finds Royal Dream 160×200 · Full set. */
+  const pickerGroups = useMemo(() => {
+    const tokens = pickerQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const groups: Array<{ product: Product; variants: ProductVariant[] }> = []
+    for (const p of products) {
+      const vs = p.variants.filter((v) => {
+        const hay = `${p.name} ${p.brand} ${v.variant_name} ${v.code}`.toLowerCase()
+        return tokens.every((t) => hay.includes(t))
+      })
+      if (vs.length) groups.push({ product: p, variants: vs })
+      if (groups.length >= 8) break
+    }
+    return groups
+  }, [products, pickerQuery])
+
+  const startOptionPick = (p: Product, candidates: ProductVariant[]) => {
+    // Preselect any option where the search already narrowed to one value.
+    const opts = p.options ?? []
+    setPickVals(
+      opts.map((_, i) => {
+        const vals = new Set(candidates.map((v) => (v.option_values ?? [])[i]).filter(Boolean))
+        return vals.size === 1 ? [...vals][0] : ''
+      }),
+    )
+    setPickProduct(p)
+  }
+  const variantFor = (p: Product, vals: string[]) => p.variants.find((v) => vals.every((x, i) => (v.option_values ?? [])[i]?.toLowerCase() === x.toLowerCase()))
+  const choosePickValue = (i: number, value: string) => {
+    if (!pickProduct) return
+    const next = pickVals.map((x, j) => (j === i ? (x === value ? '' : value) : x))
+    setPickVals(next)
+    if (next.every(Boolean)) {
+      const v = variantFor(pickProduct, next)
+      if (v) {
+        addVariantToNota(v)
+        setPickProduct(null)
+      }
+    }
+  }
 
   const totals = useMemo(() => {
     let totalSell = 0
@@ -112,13 +122,6 @@ export const SalesView: React.FC<SalesViewProps> = ({
     }
     return { totalSell, totalCost, profit: totalSell - totalCost }
   }, [lines])
-
-  // Keep 1-tap full payment preset synced with totalSell
-  useEffect(() => {
-    if (preset === 'cash' || preset === 'transfer' || preset === 'qris') {
-      setPayments([{ method: preset, paymentType: 'full', amount: totals.totalSell }])
-    }
-  }, [totals.totalSell, preset])
 
   const addVariantToNota = (v: ProductVariant) => {
     if (v.current_stock <= 0) {
@@ -138,24 +141,29 @@ export const SalesView: React.FC<SalesViewProps> = ({
     })
     setPickerQuery('')
     setPickerOpen(false)
+    setPickProduct(null)
   }
 
-  const applyPreset = (p: typeof preset) => {
-    setPreset(p)
-    const t = totals.totalSell
-    if (p === 'cash' || p === 'transfer' || p === 'qris') {
-      setPayments([{ method: p, paymentType: 'full', amount: t }])
-    } else if (p === 'split') {
-      const half = Math.round(t / 2)
-      setPayments([
-        { method: 'cash', paymentType: 'full', amount: half },
-        { method: 'transfer', paymentType: 'full', amount: Math.max(0, t - half) },
-      ])
-    } else if (p === 'dp') {
-      setPayments([{ method: 'qris', paymentType: 'dp', amount: Math.round(t * 0.3) }])
-    } else if (p === 'credit') {
-      setPayments([{ method: 'cash', paymentType: 'dp', amount: 0 }])
-    }
+  const payments: DraftPayment[] = splitRows
+    ? splitRows
+    : payStatus === 'full'
+      ? [{ method, paymentType: 'full', amount: totals.totalSell }]
+      : payStatus === 'dp'
+        ? [{ method, paymentType: 'dp', amount: Math.min(dpAmount, totals.totalSell) }]
+        : []
+  const startSplit = () => {
+    const half = Math.round(totals.totalSell / 2)
+    setSplitRows([
+      { method: 'cash', paymentType: 'full', amount: half },
+      { method: 'transfer', paymentType: 'full', amount: Math.max(0, totals.totalSell - half) },
+    ])
+  }
+  const resetPayment = () => {
+    setPayStatus('full')
+    setMethod('cash')
+    setDpAmount(0)
+    setCashGiven(0)
+    setSplitRows(null)
   }
 
   const paidTotal = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0)
@@ -172,8 +180,6 @@ export const SalesView: React.FC<SalesViewProps> = ({
       const created = await api.createSale({
         sale_date: saleDate,
         customer_name: customerName.trim(),
-        customer_phone: customerPhone.trim(),
-        due_date: receivable > 0 ? dueDate : '',
         notes: '',
         items: lines.map((l) => ({
           variant_id: l.variant.id,
@@ -182,6 +188,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
         })),
         payments: payments
           .filter((p) => p.amount > 0)
+          .map((p) => (splitRows ? { ...p, paymentType: paidTotal >= totals.totalSell ? ('full' as const) : ('dp' as const) } : p))
           .map((p) => ({
             method: p.method,
             payment_type: p.paymentType,
@@ -192,10 +199,9 @@ export const SalesView: React.FC<SalesViewProps> = ({
       onSaleSaved?.(created)
       setLines([])
       setCustomerName('')
-      setCustomerPhone('')
-      setDueDate('')
-      applyPreset('cash')
+      resetPayment()
       setWaSale(created)
+      setView({ kind: 'detail', sale: created })
       onToast(`Nota ${created.invoice_no} berhasil disimpan`)
       void onRefresh()
     } catch (err) {
@@ -215,11 +221,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
     try {
       const voided = await api.voidSale(voidTarget.id, 'Retur dari Penjualan Harian')
       onSaleSaved?.(voided)
+      setView((v) => (v.kind === 'detail' && v.sale.id === voided.id ? { kind: 'detail', sale: voided } : v))
       onToast(`Nota ${voidTarget.invoice_no} dibatalkan, stok kembali`)
       setVoidTarget(null)
       void onRefresh()
     } catch (err) {
-      (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal membatalkan nota')
+      onToast(err instanceof Error ? err.message : 'Gagal membatalkan nota')
     } finally {
       setVoidLoading(false)
     }
@@ -231,15 +238,11 @@ export const SalesView: React.FC<SalesViewProps> = ({
     const itemLines = itemsList
       .map((i, idx) => {
         const variant = i.variant_name && i.variant_name !== 'Standard' ? ` (${i.variant_name})` : ''
-        return `${idx + 1}. *${i.product_name}${variant}*\n   ${fmtNum(i.qty)} ${i.unit} × ${rp(i.sell_price)} = *${rp(i.subtotal_sell)}*`
+        return `${idx + 1}. *${i.product_name}${variant}*\n   ${i.qty} ${i.unit} × ${rp(i.sell_price)} = *${rp(i.subtotal_sell)}*`
       })
       .join('\n')
     const payLines =
-      paymentsList.length > 0
-        ? paymentsList
-            .map((p) => `• ${p.method.toUpperCase()} (${p.payment_date}): ${rp(p.amount)}`)
-            .join('\n')
-        : '• Belum ada pembayaran (Kredit)'
+      paymentsList.length > 0 ? paymentsList.map((p) => `• ${p.method.toUpperCase()} (${p.payment_date}): ${rp(p.amount)}`).join('\n') : '• Belum ada pembayaran (Kredit)'
     const statusLine =
       s.status === 'void'
         ? 'Status: *RETUR / BATAL*'
@@ -268,639 +271,82 @@ export const SalesView: React.FC<SalesViewProps> = ({
       .join('\n')
   }
 
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            {t.title_sales}
-          </h1>
-          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
-            {t.sales_subtitle}
-          </p>
-        </div>
-        {isOwner && (
-          <button
-            type="button"
-            onClick={() => setHideCost((h) => !h)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] font-medium cursor-pointer"
-          >
-            {hideCost ? <Eye size={14} /> : <EyeOff size={14} />}
-            {hideCost ? t.sales_show_cost : t.sales_hide_cost}
-          </button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-4 items-start">
-        {/* Left: Item Picker & Nota Lines */}
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-          <h2 className="text-[14.5px] font-bold mb-3">1. Pilih Barang &amp; Harga Jual</h2>
-
-          {/* Smart Search Picker */}
-          <div className="relative mb-2.5" ref={pickerRef}>
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6472]" />
-            <input
-              type="search"
-              value={pickerQuery}
-              onFocus={() => setPickerOpen(true)}
-              onChange={(e) => {
-                setPickerQuery(e.target.value)
-                setPickerOpen(true)
-              }}
-              placeholder="Ketik nama, jenis, atau kode barang untuk tambah..."
-              className="w-full pl-9 pr-3 py-2 border border-[#8A94A6] rounded-xl text-[13px]"
-            />
-            {pickerOpen && (
-              <div className="absolute left-0 right-0 mt-1 bg-white border border-[#8A94A6] rounded-xl shadow-lg z-30 max-h-64 overflow-y-auto divide-y divide-[#E8ECF2]">
-                {pickerMatches.length === 0 ? (
-                  <div className="p-3 text-center text-[12.5px] text-[#5B6472]">
-                    Barang tidak ditemukan
-                  </div>
-                ) : (
-                  pickerMatches.map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => addVariantToNota(v)}
-                      className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] cursor-pointer"
-                    >
-                      <div>
-                        <div className="text-[13px] font-semibold text-[#111827]">
-                          {v.product_name}{' '}
-                          {v.variant_name !== 'Standard' && (
-                            <span className="font-normal text-[#4B5563]">— {v.variant_name}</span>
-                          )}
-                        </div>
-                        <div className="text-xs text-[#5B6472]">
-                          {v.code} · Stok:{' '}
-                          <strong className={v.current_stock <= 0 ? 'text-[#DC2626]' : ''}>
-                            {fmtNum(v.current_stock)} {v.unit}
-                          </strong>
-                        </div>
-                      </div>
-                      <span className="text-[12.5px] font-semibold text-[#2584E8] tabular">
-                        {rp(v.default_sell_price)}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* 3 Top Quick Chips */}
-          <div className="flex flex-wrap items-center gap-1.5 mb-4">
-            <span className="text-xs text-[#5B6472] mr-1">Cepat:</span>
-            {allVariants.slice(0, 3).map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => addVariantToNota(v)}
-                className="px-2.5 py-1 rounded-full border border-[#8A94A6] bg-white text-[12px] font-medium hover:border-[#2584E8] hover:text-[#2584E8] cursor-pointer"
-              >
-                + {v.product_name} {v.variant_name !== 'Standard' ? v.variant_name : ''}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <div>
-              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
-                Tanggal <span className="text-[#DC2626]">*</span>
-              </label>
-              <input
-                type="date"
-                value={saleDate}
-                onChange={(e) => setSaleDate(e.target.value)}
-                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
-                Pelanggan <span className="text-xs text-[#5B6472]">(Opsional)</span>
-              </label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Pelanggan Umum / Ibu Rina"
-                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <div>
-              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
-                No. WhatsApp Pembeli <span className="text-xs text-[#5B6472]">(Opsional, untuk kirim nota &amp; pengingat piutang)</span>
-              </label>
-              <input
-                type="tel"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="08xxxxxxxxxx"
-                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-medium text-[#4B5563] mb-1">
-                Jatuh Tempo Piutang <span className="text-xs text-[#5B6472]">(bila kredit/DP)</span>
-              </label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg text-[13px] tabular"
-              />
-            </div>
-          </div>
-
-          {lines.length === 0 ? (
-            <div className="py-8 text-center border border-dashed border-[#8A94A6] rounded-xl text-[12.5px] text-[#5B6472]">
-              Belum ada barang di nota. Cari atau tap barang di atas.
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              {lines.map((l, idx) => {
-                const subSell = l.sellPrice * l.qty
-                const subCost = l.variant.cost_price * l.qty
-                const margin = subSell - subCost
-                const belowCost = isOwner && l.sellPrice < l.variant.cost_price
-                return (
-                  <div
-                    key={l.variant.id}
-                    className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E8ECF2]"
-                  >
-                    <div className="flex items-start justify-between gap-2 mb-2.5">
-                      <div>
-                        <div className="text-[13px] font-semibold">
-                          {l.variant.product_name}{' '}
-                          {l.variant.variant_name !== 'Standard' ? `(${l.variant.variant_name})` : ''}
-                        </div>
-                        <div className="text-xs text-[#5B6472]">
-                          {l.variant.code} · Sisa stok: {l.variant.current_stock} {l.variant.unit}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1 text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block text-xs text-[#4B5563] mb-1">
-                          Jumlah ({l.variant.unit}) *
-                        </label>
-                        <div className="flex items-center border border-[#8A94A6] rounded-lg bg-white h-9 overflow-hidden">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLines((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx ? { ...x, qty: Math.max(1, x.qty - 1) } : x
-                                )
-                              )
-                            }
-                            className="w-9 h-full bg-[#F8FAFC] font-bold hover:bg-[#E8ECF2] cursor-pointer"
-                          >
-                            −
-                          </button>
-                          <span className="flex-1 text-center text-[13px] font-semibold tabular">
-                            {fmtNum(l.qty)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLines((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx
-                                    ? { ...x, qty: Math.min(l.variant.current_stock, x.qty + 1) }
-                                    : x
-                                )
-                              )
-                            }
-                            className="w-9 h-full bg-[#F8FAFC] font-bold hover:bg-[#E8ECF2] cursor-pointer"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs text-[#4B5563] mb-1">
-                          Harga Jual (Acuan: {rp(l.variant.default_sell_price)})
-                        </label>
-                        <input
-                          type="text"
-                  inputMode="numeric"
-                          value={fmtNum(l.sellPrice)}
-                          onChange={(e) => {
-                            const val = Math.max(0, parseNum(e.target.value) || 0)
-                            setLines((prev) =>
-                              prev.map((x, i) => (i === idx ? { ...x, sellPrice: val } : x))
-                            )
-                          }}
-                          className="w-full px-3 py-1.5 border border-[#8A94A6] rounded-lg bg-white text-[13px] tabular"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-dashed border-[#8A94A6] text-[12px]">
-                      <span>
-                        Subtotal: <strong className="tabular">{rp(subSell)}</strong>
-                      </span>
-                      {isOwner && !hideCost && (
-                        <span
-                          className={`tabular font-semibold ${
-                            belowCost ? 'text-[#DC2626]' : 'text-[#16A34A]'
-                          }`}
-                        >
-                          {belowCost ? '⚠ Di bawah modal! ' : 'Laba: '}
-                          {rp(margin)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Split Payment & Summary */}
-        <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[14.5px] font-bold m-0">2. Pembayaran Nota</h2>
-            <button
-              type="button"
-              onClick={() => {
-                setPreset('custom')
-                setPayments((prev) => [
-                  ...prev,
-                  { method: 'transfer', paymentType: 'full', amount: receivable },
-                ])
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] font-medium hover:bg-[#F8FAFC] cursor-pointer"
-            >
-              <Plus size={13} />
-              Metode
-            </button>
-          </div>
-
-          <div className="rounded-xl bg-gradient-to-br from-[#F4F8FE] to-[#EBF3FE] border border-[#CFE1FA] px-3.5 py-3 flex items-center justify-between mb-3">
-            <span className="text-[12.5px] font-semibold text-[#2584E8]">Total Tagihan</span>
-            <strong className="text-[20px] tabular text-[#111827]">{rp(totals.totalSell)}</strong>
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5 mb-3">
-            {(
-              [
-                ['cash', 'Lunas Cash'],
-                ['transfer', 'Lunas Transfer'],
-                ['qris', 'Lunas QRIS'],
-                ['split', 'Cash + Transfer'],
-                ['dp', 'DP / Sebagian'],
-                ['credit', 'Kredit / Piutang'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => applyPreset(key)}
-                className={`px-2 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
-                  preset === key
-                    ? 'bg-[#EBF4FF] border-[#2584E8] text-[#2584E8]'
-                    : 'bg-white border-[#8A94A6] text-[#4B5563]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-2 mb-3">
-            {payments.map((pm, idx) => (
-              <div key={idx} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
-                <select
-                  value={pm.method}
-                  onChange={(e) => {
-                    setPreset('custom')
-                    const m = e.target.value as DraftPayment['method']
-                    setPayments((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, method: m } : x))
-                    )
-                  }}
-                  className="px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] bg-white"
-                >
-                  <option value="cash">Cash / Tunai</option>
-                  <option value="transfer">Transfer Bank</option>
-                  <option value="qris">QRIS</option>
-                </select>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={fmtNum(pm.amount)}
-                  onChange={(e) => {
-                    setPreset('custom')
-                    const amt = Math.max(0, parseNum(e.target.value) || 0)
-                    setPayments((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, amount: amt } : x))
-                    )
-                  }}
-                  className="px-2.5 py-1.5 border border-[#8A94A6] rounded-lg text-[12.5px] tabular"
-                />
-                {payments.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setPayments((prev) => prev.filter((_, i) => i !== idx))}
-                    className="p-1.5 text-[#5B6472] hover:text-[#DC2626] cursor-pointer"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 flex flex-col gap-1.5 text-[12.5px] mb-3">
-            <div className="flex justify-between">
-              <span>Total Dibayar</span>
-              <strong className="tabular">{rp(paidTotal)}</strong>
-            </div>
-            <div className="flex justify-between">
-              <span>Sisa Piutang</span>
-              <strong className={`tabular ${receivable > 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'}`}>
-                {rp(receivable)}
-              </strong>
-            </div>
-            {isOwner && !hideCost && (
-              <>
-                <div className="flex justify-between pt-1.5 border-t border-dashed border-[#E8ECF2]">
-                  <span>Total Modal</span>
-                  <span className="tabular">{rp(totals.totalCost)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Estimasi Laba Kotor</span>
-                  <strong
-                    className={`tabular ${totals.profit < 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'}`}
-                  >
-                    {rp(totals.profit)}
-                  </strong>
-                </div>
-              </>
-            )}
-          </div>
-
-          {error && (
-            <div className="mb-3 px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#DC2626] text-[12px]">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSaveSale}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
-          >
-            <SavingLabel saving={saving} label="Simpan Nota Penjualan" />
-          </button>
-        </div>
-      </div>
-
-      {/* Transaksi Terbaru */}
-      <div className="bg-white border border-[#E8ECF2] rounded-2xl p-5 shadow-[0_2px_12px_rgba(17,24,39,0.035)] mt-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-[14.5px] font-bold m-0">Riwayat Penjualan Terbaru</h2>
-          <span className="text-[12px] text-[#5B6472]">{sales.length} nota</span>
-        </div>
-
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead>
-              <tr className="bg-[#F8FAFC] border-b border-[#E8ECF2] text-xs font-semibold text-[#5B6472]">
-                <th className="py-2.5 px-3">Nota</th>
-                <th className="py-2.5 px-3">Tanggal</th>
-                <th className="py-2.5 px-3">Pelanggan</th>
-                <th className="py-2.5 px-3">Barang</th>
-                <th className="py-2.5 px-3 text-right">Total Jual</th>
-                {isOwner && !hideCost && <th className="py-2.5 px-3 text-right">Laba Kotor</th>}
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sales.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#5B6472]">
-                    Belum ada transaksi penjualan.
-                  </td>
-                </tr>
-              ) : (
-                sales.map((s) => (
-                  <tr key={s.id} className="border-b border-[#E8ECF2] hover:bg-[#F8FAFC]">
-                    <td className="py-2.5 px-3 tabular font-medium">{s.invoice_no}</td>
-                    <td className="py-2.5 px-3 tabular text-[#4B5563]">{s.sale_date}</td>
-                    <td className="py-2.5 px-3">{s.customer_name}</td>
-                    <td className="py-2.5 px-3 text-[12px] text-[#4B5563]">
-                      {s.items.map((i) => `${i.product_name} (${fmtNum(i.qty)})`).join(', ')}
-                    </td>
-                    <td className="py-2.5 px-3 text-right tabular font-semibold">
-                      {rp(s.total_amount)}
-                    </td>
-                    {isOwner && !hideCost && (
-                      <td className="py-2.5 px-3 text-right tabular text-[#16A34A] font-semibold">
-                        {rp(s.gross_profit)}
-                      </td>
-                    )}
-                    <td className="py-2.5 px-3">
-                      {s.status === 'paid' && (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#ECFDF3] text-[#16A34A]">
-                          Lunas
-                        </span>
-                      )}
-                      {(s.status === 'partial' || s.status === 'credit') && (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FFFBEB] text-[#D97706]">
-                          Piutang {rp(s.remaining)}
-                        </span>
-                      )}
-                      {s.status === 'void' && (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FEF2F2] text-[#DC2626]">
-                          Retur / Batal
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                      <span className="inline-flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setWaSale(s)}
-                          className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs hover:bg-white cursor-pointer"
-                        >
-                          Nota WA
-                        </button>
-                        {s.status !== 'void' && (
-                          <button
-                            type="button"
-                            onClick={() => void handleVoid(s)}
-                            className="px-2 py-1 rounded-lg border border-[#E8ECF2] text-xs text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
-                          >
-                            Retur
-                          </button>
-                        )}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile List Card View */}
-        <div className="md:hidden space-y-2.5">
-          {sales.length === 0 ? (
-            <div className="py-6 text-center text-[13px] text-[#5B6472]">
-              Belum ada transaksi penjualan.
-            </div>
-          ) : (
-            sales.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-[13px] font-bold text-[#111827]">
-                      {s.customer_name || 'Pelanggan Umum'}
-                    </div>
-                    <div className="text-xs text-[#5B6472] tabular">
-                      {s.invoice_no} · {s.sale_date}
-                    </div>
-                  </div>
-                  {s.status === 'paid' && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#ECFDF3] text-[#16A34A]">
-                      Lunas
-                    </span>
-                  )}
-                  {(s.status === 'partial' || s.status === 'credit') && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FFFBEB] text-[#D97706] tabular">
-                      Piutang {rp(s.remaining)}
-                    </span>
-                  )}
-                  {s.status === 'void' && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FEF2F2] text-[#DC2626]">
-                      Retur / Batal
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-[12px] text-[#4B5563]">
-                  {s.items.map((i) => `${i.product_name} (${fmtNum(i.qty)})`).join(', ')}
-                </div>
-
-                <div className="flex items-center justify-between pt-1 border-t border-[#E8ECF2]">
-                  <div>
-                    <div className="text-[13px] font-bold tabular text-[#111827]">
-                      {rp(s.total_amount)}
-                    </div>
-                    {isOwner && !hideCost && (
-                      <div className="text-xs font-semibold tabular text-[#16A34A]">
-                        Laba: +{rp(s.gross_profit)}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setWaSale(s)}
-                      className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-medium cursor-pointer"
-                    >
-                      Nota WA
-                    </button>
-                    {s.status !== 'void' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleVoid(s)}
-                        className="px-2.5 py-1 rounded-lg border border-[#8A94A6] bg-white text-xs font-medium text-[#DC2626] cursor-pointer"
-                      >
-                        Retur
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
+  const modals = (
+    <>
       {/* WA / Print Nota Modal */}
-      {waSale && (
-        <div className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4 print:static print:bg-white print:p-0">
-          <div className="bg-white rounded-2xl border border-[#E8ECF2] w-full max-w-[460px] p-5 max-h-[90vh] overflow-y-auto print:border-0 print:rounded-none print:max-w-none print:p-0">
-            <div className="flex items-center justify-between mb-3 print:hidden">
-              <h3 className="text-[15px] font-bold m-0">Nota Siap Kirim (WA / Cetak)</h3>
+      <Modal
+        open={!!waSale}
+        onClose={() => setWaSale(null)}
+        title={tr('Kirim / cetak nota', 'Send / print receipt')}
+        subtitle={waSale?.invoice_no}
+        printable
+        footer={
+          waSale && (
+            <>
+              <button type="button" onClick={() => window.print()} className={btnSecondary}>
+                <Printer size={15} />
+                {tr('Cetak', 'Print')}
+              </button>
               <button
                 type="button"
-                onClick={() => setWaSale(null)}
-                className="px-2.5 py-1 rounded-lg border border-[#8A94A6] text-[12px] cursor-pointer"
+                onClick={() => {
+                  navigator.clipboard?.writeText(buildWaText(waSale)).catch(() => {})
+                  onToast(tr('Teks nota disalin untuk WhatsApp', 'Receipt text copied for WhatsApp'))
+                }}
+                className={btnPrimary}
               >
-                Tutup
+                <Copy size={15} />
+                {tr('Salin teks WA', 'Copy WA text')}
               </button>
-            </div>
-
+            </>
+          )
+        }
+      >
+        {waSale && (
+          <>
             {/* Visual Receipt */}
-            <div className="border border-[#E8ECF2] rounded-xl p-4 bg-[#FAFBFC] text-[12.5px] text-[#111827] mb-3.5 print:border-0 print:bg-white print:p-2">
-              <div className="flex items-start justify-between border-b border-dashed border-[#8A94A6] pb-3 mb-3">
+            <div className="border border-[#E3E8EE] rounded-xl p-4 bg-[#FAFBFC] text-[12.5px] text-[#16202A] print:border-0 print:bg-white print:p-2">
+              <div className="flex items-start justify-between border-b border-dashed border-[#C5CED8] pb-3 mb-3">
                 <div>
-                  <div className="text-[16px] font-extrabold tracking-tight text-[#111827]">
-                    FURNISTOCK
-                  </div>
-                  <div className="text-xs text-[#5B6472]">Nota Penjualan Toko Furniture</div>
+                  <div className="text-[16px] font-extrabold tracking-tight text-[#16202A]">FURNISTOCK</div>
+                  <div className="text-xs text-[#556270]">Nota penjualan</div>
                 </div>
                 <div className="text-right">
                   <div className="font-bold tabular text-[12px]">{waSale.invoice_no}</div>
-                  <div className="text-xs text-[#5B6472] tabular">{waSale.sale_date}</div>
+                  <div className="text-xs text-[#556270] tabular">{waSale.sale_date}</div>
                 </div>
               </div>
 
               <div className="flex justify-between text-[12px] mb-3">
-                <span className="text-[#6B7280]">Pelanggan</span>
-                <span className="font-semibold">{waSale.customer_name || 'Pelanggan Umum'}</span>
+                <span className="text-[#677482]">Pelanggan</span>
+                <span className="font-semibold">{waSale.customer_name || 'Pelanggan umum'}</span>
               </div>
 
-              <div className="border-y border-dashed border-[#8A94A6] py-2.5 mb-3 space-y-2">
+              <div className="border-y border-dashed border-[#C5CED8] py-2.5 mb-3 space-y-2">
                 {waSale.items.map((it) => (
                   <div key={it.id} className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-medium text-[#111827]">
+                      <div className="font-medium text-[#16202A]">
                         {it.product_name}
                         {it.variant_name && it.variant_name !== 'Standard' ? ` (${it.variant_name})` : ''}
                       </div>
-                      <div className="text-xs text-[#6B7280] tabular">
-                        {fmtNum(it.qty)} {it.unit} × {rp(it.sell_price)}
+                      <div className="text-xs text-[#677482] tabular">
+                        {it.qty} {it.unit} × {rp(it.sell_price)}
                       </div>
                     </div>
-                    <div className="font-semibold tabular whitespace-nowrap">
-                      {rp(it.subtotal_sell)}
-                    </div>
+                    <div className="font-semibold tabular whitespace-nowrap">{rp(it.subtotal_sell)}</div>
                   </div>
                 ))}
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex justify-between text-[13.5px] font-bold">
-                  <span>Total Tagihan</span>
+                  <span>Total tagihan</span>
                   <span className="tabular">{rp(waSale.total_amount)}</span>
                 </div>
 
                 {(waSale.payments ?? []).length > 0 && (
-                  <div className="pt-1 space-y-1 text-xs text-[#4B5563]">
+                  <div className="pt-1 space-y-1 text-xs text-[#414D5A]">
                     {(waSale.payments ?? []).map((p) => (
                       <div key={p.id} className="flex justify-between">
                         <span>
@@ -912,77 +358,530 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-2 border-t border-[#E8ECF2] mt-2">
-                  <span className="text-[12px] text-[#6B7280]">Status Pembayaran</span>
+                <div className="flex items-center justify-between pt-2 border-t border-[#E3E8EE] mt-2">
+                  <span className="text-[12px] text-[#677482]">Status</span>
                   {waSale.status === 'void' ? (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#FEF2F2] text-[#DC2626]">
-                      RETUR / BATAL
-                    </span>
+                    <span className="px-2 py-0.5 rounded-md border border-[#FECACA] text-xs font-semibold bg-[#FEF2F2] text-[#DC2626]">Dibatalkan</span>
                   ) : waSale.remaining > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#FFFBEB] text-[#D97706] tabular">
-                      SISA PIUTANG {rp(waSale.remaining)}
-                    </span>
+                    <span className="px-2 py-0.5 rounded-md border border-[#FDE68A] text-xs font-semibold bg-[#FFFBEB] text-[#B45309] tabular">Sisa {rp(waSale.remaining)}</span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#ECFDF3] text-[#16A34A]">
-                      LUNAS
-                    </span>
+                    <span className="px-2 py-0.5 rounded-md border border-[#BBF7D0] text-xs font-semibold bg-[#ECFDF3] text-[#15803D]">Lunas</span>
                   )}
                 </div>
 
-                {waSale.notes && (
-                  <div className="text-xs text-[#6B7280] pt-1">Catatan: {waSale.notes}</div>
-                )}
+                {waSale.notes && <div className="text-xs text-[#677482] pt-1">Catatan: {waSale.notes}</div>}
               </div>
             </div>
-
-            <div className="flex gap-2 print:hidden">
-              {waSale.customer_phone ? (
-                <a
-                  href={waUrl(waSale.customer_phone, buildWaText(waSale))}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#16A34A] text-white text-[12.5px] font-semibold no-underline"
-                >
-                  Kirim Nota via WA
-                </a>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(buildWaText(waSale)).catch(() => {})
-                  onToast('Teks nota disalin untuk WhatsApp')
-                }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold cursor-pointer"
-              >
-                <Copy size={14} />
-                Salin Nota
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-[#8A94A6] text-[12.5px] font-semibold cursor-pointer"
-              >
-                <Printer size={14} />
-                Cetak
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
 
       <ConfirmModal
         open={Boolean(voidTarget)}
         title="Retur / Batalkan Nota?"
-        message={
-          voidTarget
-            ? `Nota ${voidTarget.invoice_no} (${voidTarget.customer_name || 'Pelanggan Umum'}) akan dibatalkan dan stok barang dikembalikan.`
-            : ''
-        }
+        message={voidTarget ? `Nota ${voidTarget.invoice_no} (${voidTarget.customer_name || 'Pelanggan Umum'}) akan dibatalkan dan stok barang dikembalikan.` : ''}
         confirmLabel="Ya, Retur Nota"
         loading={voidLoading}
         onConfirm={() => void confirmVoid()}
         onCancel={() => setVoidTarget(null)}
       />
+    </>
+  )
+
+  const lbl = 'flex flex-col gap-1.5 text-[12.5px] font-medium text-[#414D5A]'
+  const lineCols = 'md:grid-cols-[1fr_140px_170px_140px_32px]'
+
+  if (view.kind === 'new')
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => setView({ kind: 'list' })}
+          className="inline-flex items-center gap-1.5 text-[13px] text-[#556270] hover:text-[#16202A] cursor-pointer mb-3"
+        >
+          <ArrowLeft size={15} />
+          {lang === 'id' ? 'Penjualan' : 'Sales'}
+        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{lang === 'id' ? 'Tambah penjualan' : 'New sale'}</h1>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setHideCost((h) => !h)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#C5CED8] bg-white text-[12.5px] font-medium cursor-pointer"
+            >
+              {hideCost ? <Eye size={14} /> : <EyeOff size={14} />}
+              {hideCost ? t.sales_show_cost : t.sales_hide_cost}
+            </button>
+          )}
+        </div>
+
+        <section className="bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]">
+          {/* Note details */}
+          <div className="p-4 md:p-5 grid gap-3 md:grid-cols-2">
+            <div className={lbl}>
+              <span>{tr('Tanggal', 'Date')}</span>
+              <DatePicker value={saleDate} onChange={setSaleDate} lang={lang} ariaLabel={tr('Tanggal', 'Date')} />
+            </div>
+            <label className={lbl}>
+              <span>
+                {tr('Pelanggan', 'Customer')} <span className="font-normal text-[#8A96A3]">{tr('(opsional)', '(optional)')}</span>
+              </span>
+              <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={tr('mis. Ibu Rina', 'e.g. Mrs Rina')} className={inputCls} />
+            </label>
+          </div>
+
+          {/* Items */}
+          <div className="px-4 md:px-5 pt-4 pb-3 border-t border-[#E3E8EE]">
+            <h2 className="m-0 mb-3 text-[14px] font-semibold text-[#16202A]">{tr('Barang', 'Items')}</h2>
+            {/* Smart Search Picker */}
+            <div className="relative" ref={pickerRef}>
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#556270]" />
+              <input
+                type="search"
+                value={pickerQuery}
+                onFocus={() => setPickerOpen(true)}
+                onChange={(e) => {
+                  setPickerQuery(e.target.value)
+                  setPickerOpen(true)
+                  setPickProduct(null)
+                }}
+                placeholder={lang === 'id' ? 'Cari barang untuk ditambahkan' : 'Search an item to add'}
+                className="w-full h-10 pl-9 pr-3 border border-[#C5CED8] rounded-[10px] bg-white text-[13px] focus:outline-none focus:border-[#1769AA] focus:ring-4 focus:ring-[#1769AA]/12"
+              />
+              {pickerOpen && (
+                <div className="absolute left-0 right-0 mt-1 bg-white border border-[#C5CED8] rounded-xl shadow-lg z-30 max-h-80 overflow-y-auto">
+                  {pickProduct ? (
+                    <div className="p-3">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-[#16202A] truncate">{pickProduct.name}</div>
+                          <div className="text-[11.5px] text-[#556270]">{lang === 'id' ? 'Pilih variannya' : 'Choose the variant'}</div>
+                        </div>
+                        <button type="button" onClick={() => setPickProduct(null)} className="text-[12px] font-medium text-[#1769AA] cursor-pointer shrink-0">
+                          {lang === 'id' ? '‹ Hasil lain' : '‹ Other results'}
+                        </button>
+                      </div>
+                      {(pickProduct.options ?? []).map((o, i) => (
+                        <div key={o.name} className="mb-2.5 last:mb-0">
+                          <div className="text-[11.5px] font-medium text-[#556270] mb-1">{o.name}</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {o.values.map((val) => {
+                              const trial = pickVals.map((x, j) => (j === i ? val : x))
+                              // Variants still possible with this value and the other picks.
+                              const possible = pickProduct.variants.filter((v) => trial.every((x, j) => !x || (v.option_values ?? [])[j]?.toLowerCase() === x.toLowerCase()))
+                              const stock = possible.reduce((sum, v) => sum + Math.max(0, v.current_stock), 0)
+                              const selected = pickVals[i] === val
+                              const disabled = possible.length === 0
+                              return (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  disabled={disabled}
+                                  aria-pressed={selected}
+                                  onClick={() => choosePickValue(i, val)}
+                                  className={`h-8 px-2.5 rounded-lg border text-[12.5px] font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+                                    selected
+                                      ? 'border-[#1769AA] bg-[#E3EFF8] text-[#125A93]'
+                                      : stock <= 0
+                                        ? 'border-dashed border-[#C5CED8] text-[#8A96A3]'
+                                        : 'border-[#C5CED8] text-[#16202A] hover:border-[#1769AA]'
+                                  }`}
+                                >
+                                  {val}
+                                  {!disabled && <span className={`ml-1.5 text-[11px] ${stock <= 0 ? 'text-[#DC2626]' : 'text-[#556270]'}`}>{stock}</span>}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : pickerGroups.length === 0 ? (
+                    <div className="p-3 text-center text-[12.5px] text-[#556270]">Barang tidak ditemukan</div>
+                  ) : (
+                    <div className="divide-y divide-[#E3E8EE]">
+                      {pickerGroups.map(({ product: p, variants: vs }) => {
+                        const withOpts = (p.options ?? []).length > 0 && vs.length > 1
+                        if (withOpts) {
+                          const prices = vs.map((v) => v.default_sell_price)
+                          const lo = Math.min(...prices)
+                          const hi = Math.max(...prices)
+                          const stock = vs.reduce((sum, v) => sum + Math.max(0, v.current_stock), 0)
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => startOptionPick(p, vs)}
+                              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#F8FAFC] cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[13px] font-semibold text-[#16202A] truncate">{p.name}</div>
+                                <div className="text-xs text-[#556270]">
+                                  {vs.length} {lang === 'id' ? 'varian' : 'variants'} · {(p.options ?? []).map((o) => o.name).join(' × ')} · Stok {stock} {p.unit}
+                                </div>
+                              </div>
+                              <span className="text-[12.5px] font-semibold text-[#1769AA] tabular shrink-0">{lo === hi ? rp(lo) : `${rp(lo)}+`} ›</span>
+                            </button>
+                          )
+                        }
+                        return vs.map((v) => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => addVariantToNota(v)}
+                            className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] cursor-pointer"
+                          >
+                            <div>
+                              <div className="text-[13px] font-semibold text-[#16202A]">
+                                {v.product_name} {v.variant_name !== 'Standard' && <span className="font-normal text-[#414D5A]">— {v.variant_name}</span>}
+                              </div>
+                              <div className="text-xs text-[#556270]">
+                                {v.code} · Stok:{' '}
+                                <strong className={v.current_stock <= 0 ? 'text-[#DC2626]' : ''}>
+                                  {v.current_stock} {v.unit}
+                                </strong>
+                              </div>
+                            </div>
+                            <span className="text-[12.5px] font-semibold text-[#1769AA] tabular">{rp(v.default_sell_price)}</span>
+                          </button>
+                        ))
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          {lines.length === 0 ? (
+            <EmptyState
+              size="sm"
+              icon={ShoppingBag}
+              title={tr('Nota masih kosong', 'The note is empty')}
+              description={tr('Cari barang di kolom atas. Ketik nama, ukuran, atau kode, mis. "royal 160".', 'Search above by name, size or code, e.g. "royal 160".')}
+            />
+          ) : (
+            <>
+              <div className={`hidden md:grid gap-3 px-5 py-2 bg-[#F8FAFC] border-y border-[#E3E8EE] text-[12px] font-medium text-[#556270] ${lineCols}`}>
+                <span>{tr('Barang', 'Item')}</span>
+                <span>{tr('Jumlah', 'Qty')}</span>
+                <span>{tr('Harga jual', 'Price')}</span>
+                <span className="text-right">Subtotal</span>
+                <span />
+              </div>
+              <ul className="list-none m-0 p-0">
+                {lines.map((l, idx) => {
+                  const subSell = l.sellPrice * l.qty
+                  const margin = subSell - l.variant.cost_price * l.qty
+                  const belowCost = isOwner && l.sellPrice < l.variant.cost_price
+                  const remove = (
+                    <button
+                      type="button"
+                      onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label={tr(`Hapus ${l.variant.code}`, `Remove ${l.variant.code}`)}
+                      className="w-8 h-8 grid place-items-center rounded-lg text-[#556270] hover:bg-[#F3F5F7] hover:text-[#16202A] cursor-pointer"
+                    >
+                      <X size={16} />
+                    </button>
+                  )
+                  return (
+                    <li key={l.variant.id} className={`px-4 md:px-5 py-3 border-b border-[#EEF1F4] grid gap-x-3 gap-y-2 items-center grid-cols-2 ${lineCols}`}>
+                      <div className="min-w-0 col-span-2 md:col-span-1 flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-medium text-[#16202A] truncate">
+                            {l.variant.product_name}
+                            {l.variant.variant_name !== 'Standard' && <span className="font-normal text-[#556270]"> · {l.variant.variant_name}</span>}
+                          </div>
+                          <div className="text-[11.5px] text-[#556270]">
+                            <span className="font-mono">{l.variant.code}</span> · {tr('stok', 'stock')} {l.variant.current_stock}
+                            {l.sellPrice !== l.variant.default_sell_price && ` · ${tr('harga normal', 'list price')} ${rp(l.variant.default_sell_price)}`}
+                          </div>
+                        </div>
+                        <span className="md:hidden">{remove}</span>
+                      </div>
+                      <QtyInput
+                        value={l.qty}
+                        min={1}
+                        onChange={(n) => setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, qty: Math.max(1, Math.min(l.variant.current_stock, n)) } : x)))}
+                        suffix={l.variant.unit || 'Unit'}
+                        aria-label={tr(`Jumlah ${l.variant.code}`, `${l.variant.code} qty`)}
+                      />
+                      <MoneyInput
+                        value={l.sellPrice}
+                        onChange={(n) => setLines((prev) => prev.map((x, i) => (i === idx ? { ...x, sellPrice: n } : x)))}
+                        aria-label={tr(`Harga jual ${l.variant.code}`, `${l.variant.code} price`)}
+                      />
+                      <div className="col-span-2 md:col-span-1 flex md:block items-baseline justify-between text-right tabular">
+                        <span className="md:hidden text-[12px] text-[#556270]">Subtotal</span>
+                        <span>
+                          <span className="block text-[13px] font-medium text-[#16202A]">{rp(subSell)}</span>
+                          {isOwner && !hideCost && (
+                            <span className={`block text-[11.5px] ${belowCost ? 'text-[#B91C1C]' : 'text-[#15803D]'}`}>
+                              {belowCost ? tr('di bawah modal ', 'below cost ') : '+'}
+                              {rp(margin)}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <span className="hidden md:block">{remove}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+
+          {/* Payment */}
+          <div className="p-4 md:p-5 border-t border-[#E3E8EE]">
+            <h2 className="m-0 mb-3 text-[14px] font-semibold text-[#16202A]">{tr('Pembayaran', 'Payment')}</h2>
+            <div className="grid gap-5 md:grid-cols-[1fr_300px] items-start">
+              <div className="flex flex-col gap-4">
+                {/* Q1: how much now */}
+                <div>
+                  <div className="text-[12.5px] font-medium text-[#414D5A] mb-1.5">{tr('Pelanggan bayar berapa sekarang?', 'How much is paid now?')}</div>
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={tr('Status bayar', 'Payment status')}>
+                    {(
+                      [
+                        ['full', tr('Lunas', 'In full'), tr('Bayar semua', 'Pays everything')],
+                        ['dp', tr('DP / sebagian', 'Deposit'), tr('Sisanya jadi piutang', 'Rest becomes due')],
+                        ['none', tr('Belum bayar', 'Not yet'), tr('Semua jadi piutang', 'All becomes due')],
+                      ] as const
+                    ).map(([key, label, hint]) => {
+                      const on = !splitRows && payStatus === key
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => {
+                            setSplitRows(null)
+                            setPayStatus(key)
+                            if (key === 'dp' && dpAmount === 0) setDpAmount(Math.round((totals.totalSell * 0.3) / 1000) * 1000)
+                          }}
+                          className={`text-left px-3 py-2.5 rounded-xl border cursor-pointer transition-colors ${
+                            on ? 'border-[#1769AA] bg-[#E3EFF8] ring-1 ring-[#1769AA]' : 'border-[#D5DCE3] bg-white hover:border-[#A4AFBB]'
+                          }`}
+                        >
+                          <span className={`block text-[13px] font-semibold ${on ? 'text-[#0F4C7D]' : 'text-[#16202A]'}`}>{label}</span>
+                          <span className="block text-[11.5px] text-[#556270] mt-0.5">{hint}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {splitRows ? (
+                  /* Several methods */
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[12.5px] font-medium text-[#414D5A]">{tr('Dibayar pakai beberapa metode', 'Paid with several methods')}</span>
+                      <button type="button" onClick={() => setSplitRows(null)} className="text-[12.5px] font-medium text-[#1769AA] cursor-pointer hover:underline">
+                        {tr('Pakai 1 metode saja', 'Use one method')}
+                      </button>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {splitRows.map((pm, idx) => (
+                        <div key={idx} className="grid grid-cols-[130px_1fr_32px] gap-2 items-center">
+                          <Select
+                            value={pm.method}
+                            onChange={(v) => {
+                              const m = v as DraftPayment['method']
+                              setSplitRows((prev) => prev && prev.map((x, i) => (i === idx ? { ...x, method: m } : x)))
+                            }}
+                            ariaLabel={tr('Metode', 'Method')}
+                            options={[
+                              { value: 'cash', label: tr('Tunai', 'Cash') },
+                              { value: 'transfer', label: 'Transfer' },
+                              { value: 'qris', label: 'QRIS' },
+                            ]}
+                          />
+                          <MoneyInput
+                            value={pm.amount}
+                            onChange={(n) => setSplitRows((prev) => prev && prev.map((x, i) => (i === idx ? { ...x, amount: n } : x)))}
+                            aria-label={tr('Nominal', 'Amount')}
+                          />
+                          {splitRows.length > 2 ? (
+                            <button
+                              type="button"
+                              onClick={() => setSplitRows((prev) => prev && prev.filter((_, i) => i !== idx))}
+                              aria-label={tr('Hapus metode', 'Remove method')}
+                              className="w-8 h-8 grid place-items-center rounded-lg text-[#556270] hover:bg-[#F3F5F7] cursor-pointer"
+                            >
+                              <X size={16} />
+                            </button>
+                          ) : (
+                            <span />
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setSplitRows((prev) => prev && [...prev, { method: 'qris', paymentType: 'full', amount: receivable }])}
+                        className="self-start inline-flex items-center gap-1 h-8 px-2 -ml-2 rounded-lg text-[12.5px] font-medium text-[#1769AA] hover:bg-[#E3EFF8] cursor-pointer"
+                      >
+                        <Plus size={14} />
+                        {tr('Tambah metode', 'Add method')}
+                      </button>
+                    </div>
+                  </div>
+                ) : payStatus === 'none' ? (
+                  <p className="m-0 px-3 py-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[12.5px] text-[#92400E]">
+                    {tr('Seluruh total masuk ke Piutang. Pembayaran nanti dicatat di menu Piutang.', 'The whole total goes to Receivables. Record payments there later.')}
+                  </p>
+                ) : (
+                  <>
+                    {/* Q2: how */}
+                    <div>
+                      <div className="text-[12.5px] font-medium text-[#414D5A] mb-1.5">{tr('Bayar pakai apa?', 'Paid with?')}</div>
+                      <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={tr('Metode', 'Method')}>
+                        {(
+                          [
+                            ['cash', tr('Tunai', 'Cash')],
+                            ['transfer', 'Transfer'],
+                            ['qris', 'QRIS'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            role="radio"
+                            aria-checked={method === key}
+                            onClick={() => setMethod(key)}
+                            className={`h-9 px-4 rounded-[10px] border text-[13px] font-medium cursor-pointer transition-colors ${
+                              method === key ? 'border-[#1769AA] bg-[#E3EFF8] text-[#0F4C7D]' : 'border-[#D5DCE3] bg-white text-[#414D5A] hover:border-[#A4AFBB]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                        <button type="button" onClick={startSplit} className="h-9 px-2 text-[12.5px] font-medium text-[#1769AA] cursor-pointer hover:underline">
+                          {tr('Pakai 2 metode?', 'Two methods?')}
+                        </button>
+                      </div>
+                    </div>
+
+                    {payStatus === 'dp' && (
+                      <label className={lbl}>
+                        <span>{tr('Nominal DP', 'Deposit amount')}</span>
+                        <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
+                          <MoneyInput value={dpAmount} onChange={setDpAmount} aria-label={tr('Nominal DP', 'Deposit amount')} />
+                          <div className="flex gap-1.5">
+                            {[30, 50].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => setDpAmount(Math.round((totals.totalSell * pct) / 100 / 1000) * 1000)}
+                                className="h-10 px-3 rounded-[10px] border border-[#D5DCE3] bg-white text-[12.5px] font-medium text-[#414D5A] hover:border-[#A4AFBB] cursor-pointer"
+                              >
+                                {pct}%
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {dpAmount >= totals.totalSell && totals.totalSell > 0 && (
+                          <span className="text-[11.5px] font-normal text-[#B45309]">
+                            {tr('DP sama dengan total, pilih Lunas saja.', 'Deposit equals the total; choose In full.')}
+                          </span>
+                        )}
+                      </label>
+                    )}
+
+                    {method === 'cash' && totals.totalSell > 0 && (
+                      <div className={lbl}>
+                        <span>
+                          {tr('Uang diterima', 'Cash received')} <span className="font-normal text-[#8A96A3]">{tr('(untuk hitung kembalian)', '(for change)')}</span>
+                        </span>
+                        <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
+                          <MoneyInput value={cashGiven} onChange={setCashGiven} aria-label={tr('Uang diterima', 'Cash received')} />
+                          <button
+                            type="button"
+                            onClick={() => setCashGiven(payments[0]?.amount ?? 0)}
+                            className="h-10 px-3 rounded-[10px] border border-[#D5DCE3] bg-white text-[12.5px] font-medium text-[#414D5A] hover:border-[#A4AFBB] cursor-pointer"
+                          >
+                            {tr('Uang pas', 'Exact')}
+                          </button>
+                        </div>
+                        {cashGiven > 0 && (
+                          <span className={`text-[12.5px] ${cashGiven < (payments[0]?.amount ?? 0) ? 'text-[#B91C1C]' : 'text-[#16202A]'}`}>
+                            {cashGiven < (payments[0]?.amount ?? 0) ? (
+                              tr(`Kurang ${rp((payments[0]?.amount ?? 0) - cashGiven)}`, `Short ${rp((payments[0]?.amount ?? 0) - cashGiven)}`)
+                            ) : (
+                              <>
+                                {tr('Kembalian', 'Change')} <strong className="tabular">{rp(cashGiven - (payments[0]?.amount ?? 0))}</strong>
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <dl className="m-0 rounded-xl bg-[#F8FAFC] border border-[#E3E8EE] p-3.5 grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px]">
+                <dt className="text-[#556270]">Total</dt>
+                <dd className="m-0 text-right tabular font-semibold text-[#16202A]">{rp(totals.totalSell)}</dd>
+                <dt className="text-[#556270]">{tr('Dibayar sekarang', 'Paid now')}</dt>
+                <dd className="m-0 text-right tabular text-[#16202A]">{rp(paidTotal)}</dd>
+                <dt className="text-[#556270]">{tr('Sisa jadi piutang', 'Becomes due')}</dt>
+                <dd className={`m-0 text-right tabular font-semibold ${receivable > 0 ? 'text-[#B45309]' : 'text-[#15803D]'}`}>{rp(receivable)}</dd>
+                {isOwner && !hideCost && (
+                  <>
+                    <dt className="text-[#556270] pt-1.5 mt-0.5 border-t border-[#E3E8EE]">{tr('Laba kotor', 'Gross profit')}</dt>
+                    <dd className={`m-0 pt-1.5 mt-0.5 border-t border-[#E3E8EE] text-right tabular font-medium ${totals.profit < 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'}`}>
+                      {rp(totals.profit)}
+                    </dd>
+                  </>
+                )}
+              </dl>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="sticky bottom-[80px] md:bottom-0 z-10 max-md:shadow-[0_-8px_20px_-12px_rgba(22,32,42,0.25)] px-4 md:px-5 py-3 bg-white border-t border-[#E3E8EE] rounded-b-2xl flex items-center gap-3">
+            <div className="flex-1 min-w-0" aria-live="polite">
+              {error ? (
+                <span className="text-[12.5px] font-medium text-[#B91C1C]">{error}</span>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-baseline gap-0 sm:gap-3">
+                  <span className="text-[12.5px] text-[#556270]">
+                    {lines.length} {tr('barang', 'items')}
+                    {receivable > 0 && lines.length > 0 && ` · ${tr('sisa', 'due')} ${rp(receivable)}`}
+                  </span>
+                  <span className="text-[16px] font-bold text-[#16202A] tabular">{rp(totals.totalSell)}</span>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2 justify-end shrink-0">
+              <button type="button" onClick={() => setView({ kind: 'list' })} className={`${btnSecondary} max-sm:hidden`}>
+                {tr('Batal', 'Cancel')}
+              </button>
+              <button type="button" disabled={saving} onClick={handleSaveSale} className={btnPrimary}>
+                {saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan penjualan', 'Save sale')}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {modals}
+      </div>
+    )
+
+  if (view.kind === 'detail') {
+    const s = sales.find((x) => x.id === view.sale.id) ?? view.sale
+    return (
+      <div>
+        <SaleDetail sale={s} isOwner={isOwner} lang={lang} onBack={() => setView({ kind: 'list' })} onShare={() => setWaSale(s)} onVoid={() => handleVoid(s)} />
+        {modals}
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <SaleList sales={sales} isOwner={isOwner} lang={lang} onNew={() => setView({ kind: 'new' })} onOpen={(sale) => setView({ kind: 'detail', sale })} />
+      {modals}
     </div>
   )
 }

@@ -1,22 +1,57 @@
 import React, { useEffect, useState } from 'react'
-import { Database, FileSpreadsheet, TrendingUp, Wallet } from 'lucide-react'
-import { api, fmtNum, rp, todayWIB, type DailyReport, type MonthlyReport } from '../api'
+import { ChartNoAxesColumn, Database, FileSpreadsheet, Lock } from 'lucide-react'
+import { api, rp, todayWIB, type DailyReport, type MonthlyReport } from '../api'
+import { EmptyState } from './ui/EmptyState'
+import { Tabs } from './ui/Tabs'
+import { btnSecondary } from './ui/Modal'
 import { dict, type Lang } from '../i18n'
-import { SavingLabel } from './Spinner'
+import { DatePicker, MonthPicker } from './DatePicker'
 
 interface ReportsViewProps {
   isOwner: boolean
   lang: Lang
   onToast: (msg: string) => void
-  onError?: (msg: string) => void
 }
 
-const todayISO = todayWIB
+type Period = 'month' | 'day'
 
-export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast, onError }) => {
+const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)] overflow-hidden'
+const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+const monthLabel = (ym: string, lang: Lang) => {
+  const [y, m] = ym.split('-').map(Number)
+  return `${(lang === 'id' ? MONTHS_ID : MONTHS_EN)[m - 1] ?? ''} ${y}`
+}
+const dateLabel = (iso: string, lang: Lang) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return `${d} ${((lang === 'id' ? MONTHS_ID : MONTHS_EN)[m - 1] ?? '').slice(0, 3)} ${y}`
+}
+const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0)
+
+/** One figure in the stat strip: label, number, and what the number is made of. */
+const Stat: React.FC<{ label: string; value: string; note: string; tone?: 'good' | 'bad' }> = ({ label, value, note, tone }) => (
+  <div className="p-4 md:px-5">
+    <div className="text-[12.5px] text-[#556270]">{label}</div>
+    <div
+      className={`mt-1 text-[20px] md:text-[22px] font-semibold tracking-tight tabular ${tone === 'good' ? 'text-[#15803D]' : tone === 'bad' ? 'text-[#B91C1C]' : 'text-[#16202A]'}`}
+    >
+      {value}
+    </div>
+    <div className="mt-0.5 text-[12px] text-[#556270] tabular">{note}</div>
+  </div>
+)
+
+// Four figures: 2×2 on phones, one row from lg up, separated by hairlines instead of separate cards.
+const stripCls =
+  'grid grid-cols-2 lg:grid-cols-4 [&>*]:border-[#E3E8EE] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*]:border-r lg:[&>*:last-child]:border-r-0 lg:[&>*]:border-b-0'
+
+export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast }) => {
   const t = dict[lang]
-  const [date, setDate] = useState(todayISO)
-  const [month, setMonth] = useState(() => todayISO().slice(0, 7))
+  const tr = (id: string, en: string) => (lang === 'id' ? id : en)
+  const [period, setPeriod] = useState<Period>('month')
+  const [date, setDate] = useState(todayWIB)
+  const [month, setMonth] = useState(() => todayWIB().slice(0, 7))
   const [daily, setDaily] = useState<DailyReport | null>(null)
   const [monthly, setMonthly] = useState<MonthlyReport | null>(null)
   const [loading, setLoading] = useState(false)
@@ -33,9 +68,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
         }
       })
       .catch((err) => {
-        if (!cancelled) {
-          (onError ?? onToast)(err instanceof Error ? err.message : 'Gagal memuat laporan')
-        }
+        if (!cancelled) onToast(err instanceof Error ? err.message : 'Gagal memuat laporan')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -47,308 +80,209 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
 
   if (!isOwner) {
     return (
-      <div className="bg-white border border-[#E8ECF2] rounded-2xl p-8 text-center shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-        <h2 className="text-[18px] font-bold mb-1">{t.reports_restricted_title}</h2>
-        <p className="text-[13px] text-[#5B6472]">{t.reports_restricted_desc}</p>
+      <div className={card}>
+        <EmptyState icon={Lock} title={t.reports_restricted_title} description={t.reports_restricted_desc} />
       </div>
     )
   }
 
-  const dailyTotalCashIn = daily
-    ? daily.total_cash + daily.total_transfer + daily.total_qris
-    : 0
+  const exportHref = `/api/export/report.xlsx?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`
+  const picker =
+    period === 'month' ? (
+      <MonthPicker value={month} onChange={setMonth} lang={lang} ariaLabel={tr('Bulan laporan', 'Report month')} />
+    ) : (
+      <DatePicker value={date} onChange={setDate} lang={lang} ariaLabel={tr('Tanggal laporan', 'Report date')} />
+    )
 
-  return (
-    <div className="space-y-4">
-      {/* Header & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#111827] m-0">
-            {t.title_reports}
-          </h1>
-          <p className="text-[12.5px] text-[#5B6472] m-0 mt-0.5">
-            {t.reports_subtitle}
-          </p>
-        </div>
+  const loadingRow = <div className="p-8 text-center text-[13px] text-[#556270]">{tr('Memuat...', 'Loading...')}</div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              const v = e.target.value
-              setDate(v)
-              if (v.length >= 7) setMonth(v.slice(0, 7))
-            }}
-            className="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
-          />
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="w-full sm:w-auto min-w-[165px] px-3 py-1.5 rounded-xl border border-[#8A94A6] bg-white text-[12.5px] tabular"
-          />
-          <a
-            href={`/api/export/report.xlsx?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`}
-            onClick={() =>
-              onToast(lang === 'id' ? 'File Excel sedang diunduh...' : 'Downloading Excel file...')
-            }
-            className="flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-br from-[#1E63C6] to-[#154FA6] text-white text-[12.5px] font-semibold no-underline"
-          >
-            <FileSpreadsheet size={14} />
-            {t.reports_export}
-          </a>
-          <a
-            href="/api/backup"
-            className="flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#8A94A6] bg-white text-[#111827] text-[12.5px] font-semibold hover:bg-[#F8FAFC] no-underline"
-          >
-            <Database size={14} className="text-[#4B5563]" />
-            {t.reports_backup}
-          </a>
-        </div>
+  const monthBody = monthly && (
+    <>
+      <div className={stripCls}>
+        <Stat label={tr('Omzet', 'Revenue')} value={rp(monthly.total_sales)} note={`${tr('modal', 'cost')} ${rp(monthly.total_cost)}`} />
+        <Stat label={tr('Laba kotor', 'Gross profit')} value={rp(monthly.gross_profit)} note={`margin ${pct(monthly.gross_profit, monthly.total_sales)}%`} />
+        <Stat label={tr('Pengeluaran', 'Expenses')} value={rp(monthly.total_expenses)} note={`${tr('piutang aktif', 'open receivables')} ${rp(monthly.total_piutang)}`} />
+        <Stat
+          label={t.reports_net_profit}
+          value={rp(monthly.net_profit)}
+          note={tr('laba kotor − pengeluaran', 'gross profit − expenses')}
+          tone={monthly.net_profit < 0 ? 'bad' : monthly.net_profit > 0 ? 'good' : undefined}
+        />
       </div>
 
-      {loading && !daily && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] space-y-2"
-            >
-              <div className="h-3.5 w-24 rounded bg-[#E8ECF2] animate-pulse" />
-              <div className="h-6 w-32 rounded bg-[#E8ECF2] animate-pulse" />
-              <div className="h-3 w-20 rounded bg-[#E8ECF2] animate-pulse" />
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Daily Report */}
-      {daily && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Wallet size={16} className="text-[#2584E8]" />
-            <h2 className="text-[15px] font-bold text-[#111827] m-0">
-              Laporan Harian ({daily.date})
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Penjualan Harian</div>
-              <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-                {rp(daily.total_sales)}
-              </div>
-              <div className="text-xs text-[#4B5563] mt-0.5 tabular">
-                {fmtNum(daily.total_units_sold)} unit terjual
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Total Modal (HPP)</div>
-              <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-                {rp(daily.total_cost)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">Moving Average</div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Laba Kotor Harian</div>
-              <div className="text-[20px] font-bold text-[#16A34A] tabular mt-1">
-                {rp(daily.gross_profit)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">Penjualan - HPP</div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Pengeluaran Harian</div>
-              <div className="text-[20px] font-bold text-[#DC2626] tabular mt-1">
-                {rp(daily.total_expenses)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">Operasional</div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-[13px] font-bold text-[#111827] mb-2.5">
-                Kas Masuk: Penjualan Baru vs Pelunasan Piutang
-              </div>
-              <div className="space-y-1.5 text-[12.5px]">
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>Penjualan Baru — Tunai</span>
-                  <span className="font-semibold text-[#111827] tabular">{rp(daily.new_sale_cash)}</span>
-                </div>
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>Penjualan Baru — Transfer</span>
-                  <span className="font-semibold text-[#111827] tabular">{rp(daily.new_sale_transfer)}</span>
-                </div>
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>Penjualan Baru — QRIS</span>
-                  <span className="font-semibold text-[#111827] tabular">{rp(daily.new_sale_qris)}</span>
-                </div>
-                <div className="border-t border-[#E8ECF2] my-1.5" />
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>Pelunasan Piutang — Tunai</span>
-                  <span className="font-semibold text-[#16A34A] tabular">{rp(daily.settlement_cash)}</span>
-                </div>
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>Pelunasan Piutang — Transfer</span>
-                  <span className="font-semibold text-[#16A34A] tabular">{rp(daily.settlement_transfer)}</span>
-                </div>
-                <div className="flex justify-between text-[#4B5563]">
-                  <span>Pelunasan Piutang — QRIS</span>
-                  <span className="font-semibold text-[#16A34A] tabular">{rp(daily.settlement_qris)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)] flex flex-col justify-between">
-              <div>
-                <div className="text-[13px] font-bold text-[#111827] mb-2.5">
-                  Ringkasan Kas &amp; Piutang Harian
-                </div>
-                <div className="space-y-1.5 text-[12.5px]">
-                  <div className="flex justify-between text-[#4B5563]">
-                    <span>Total Tunai Diterima</span>
-                    <span className="font-semibold text-[#111827] tabular">{rp(daily.total_cash)}</span>
-                  </div>
-                  <div className="flex justify-between text-[#4B5563]">
-                    <span>Total Transfer Diterima</span>
-                    <span className="font-semibold text-[#111827] tabular">{rp(daily.total_transfer)}</span>
-                  </div>
-                  <div className="flex justify-between text-[#4B5563]">
-                    <span>Total QRIS Diterima</span>
-                    <span className="font-semibold text-[#111827] tabular">{rp(daily.total_qris)}</span>
-                  </div>
-                  <div className="flex justify-between text-[#4B5563]">
-                    <span>Piutang Baru (Belum Lunas)</span>
-                    <span className="font-semibold text-[#D97706] tabular">{rp(daily.new_receivable)}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-[#E8ECF2] pt-2.5 mt-3 flex justify-between items-center">
-                <span className="text-[12.5px] font-semibold text-[#111827]">Total Kas Masuk Hari Ini</span>
-                <span className="text-[16px] font-bold text-[#2584E8] tabular">{rp(dailyTotalCashIn)}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Monthly Report */}
-      {monthly && (
-        <section className="space-y-3 pt-2">
-          <div className="flex items-center gap-2">
-            <TrendingUp size={16} className="text-[#16A34A]" />
-            <h2 className="text-[15px] font-bold text-[#111827] m-0">
-              Laporan Akhir Bulan ({monthly.month})
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Omzet Bulanan</div>
-              <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-                {rp(monthly.total_sales)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">HPP: {rp(monthly.total_cost)}</div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Laba Kotor Bulanan</div>
-              <div className="text-[20px] font-bold text-[#111827] tabular mt-1">
-                {rp(monthly.gross_profit)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">Sebelum beban</div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Total Pengeluaran</div>
-              <div className="text-[20px] font-bold text-[#DC2626] tabular mt-1">
-                {rp(monthly.total_expenses)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">
-                Piutang aktif: {rp(monthly.total_piutang)}
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-              <div className="text-xs font-medium text-[#5B6472]">Laba Bersih Bulanan</div>
-              <div
-                className={`text-[20px] font-bold tabular mt-1 ${
-                  monthly.net_profit >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'
-                }`}
-              >
-                {rp(monthly.net_profit)}
-              </div>
-              <div className="text-xs text-[#5B6472] mt-0.5">Laba Kotor - Pengeluaran</div>
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#E8ECF2] rounded-2xl p-4 shadow-[0_2px_12px_rgba(17,24,39,0.035)]">
-            <div className="text-[13px] font-bold text-[#111827] mb-3">
-              Penjualan &amp; Laba Kotor per Kategori ({monthly.month})
-            </div>
-            {monthly.by_category.length === 0 ? (
-              <div className="text-[12.5px] text-[#5B6472] py-4 text-center">
-                Belum ada transaksi penjualan pada bulan ini.
-              </div>
-            ) : (
-              <>
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-[13px]">
-                    <thead>
-                      <tr className="border-b border-[#E8ECF2] text-xs text-[#5B6472]">
-                        <th className="py-2 pr-3">Kategori</th>
-                        <th className="py-2 px-3 text-right">Unit Terjual</th>
-                        <th className="py-2 px-3 text-right">Total Penjualan</th>
-                        <th className="py-2 pl-3 text-right">Laba Kotor</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {monthly.by_category.map((c) => (
-                        <tr key={c.category} className="border-b border-[#E8ECF2] last:border-none">
-                          <td className="py-2.5 pr-3 font-medium text-[#111827]">{c.category}</td>
-                          <td className="py-2.5 px-3 text-right tabular">{fmtNum(c.qty_sold)}</td>
-                          <td className="py-2.5 px-3 text-right tabular font-medium">{rp(c.total_sales)}</td>
-                          <td className="py-2.5 pl-3 text-right tabular font-semibold text-[#16A34A]">
-                            {rp(c.gross_profit)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="md:hidden space-y-2">
-                  {monthly.by_category.map((c) => (
-                    <div
-                      key={c.category}
-                      className="rounded-xl bg-[#F8FAFC] border border-[#E8ECF2] p-3 flex items-center justify-between gap-2"
-                    >
-                      <div>
-                        <div className="text-[13px] font-bold text-[#111827]">{c.category}</div>
-                        <div className="text-xs text-[#5B6472] tabular">
-                          {fmtNum(c.qty_sold)} unit terjual
+      <div className="border-t border-[#E3E8EE]">
+        <div className="px-4 md:px-5 py-3 text-[14px] font-semibold text-[#16202A]">{tr('Per kategori', 'By category')}</div>
+        {monthly.by_category.length === 0 ? (
+          <EmptyState
+            size="sm"
+            icon={ChartNoAxesColumn}
+            title={tr('Belum ada penjualan bulan ini', 'No sales this month')}
+            description={tr('Rincian per kategori muncul setelah ada nota penjualan.', 'The breakdown appears once there are sales.')}
+          />
+        ) : (
+          <>
+            <table className="hidden md:table w-full text-[13px] border-collapse">
+              <thead>
+                <tr className="bg-[#F8FAFC] border-y border-[#E3E8EE] text-left text-[12.5px] text-[#556270]">
+                  <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Kategori', 'Category')}</th>
+                  <th className="py-2.5 px-3 font-medium w-[34%]">{tr('Porsi omzet', 'Share of revenue')}</th>
+                  <th className="py-2.5 px-3 font-medium text-right">{tr('Terjual', 'Sold')}</th>
+                  <th className="py-2.5 px-3 font-medium text-right">{tr('Penjualan', 'Sales')}</th>
+                  <th className="py-2.5 pl-3 pr-5 font-medium text-right">{tr('Laba kotor', 'Gross profit')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.by_category.map((c) => {
+                  const share = pct(c.total_sales, monthly.total_sales)
+                  return (
+                    <tr key={c.category} className="border-b border-[#EEF1F4] last:border-b-0">
+                      <td className="py-3 pl-5 pr-3 font-medium text-[#16202A]">{c.category}</td>
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex-1 h-1.5 rounded-full bg-[#EEF1F4]">
+                            <div className="h-full rounded-full bg-[#1769AA]" style={{ width: `${share}%` }} />
+                          </div>
+                          <span className="w-9 text-right text-[12px] text-[#556270] tabular">{share}%</span>
                         </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-[13px] font-bold tabular text-[#111827]">
-                          {rp(c.total_sales)}
-                        </div>
-                        <div className="text-xs font-semibold tabular text-[#16A34A]">
-                          +{rp(c.gross_profit)}
-                        </div>
-                      </div>
+                      </td>
+                      <td className="py-3 px-3 text-right tabular text-[#414D5A]">{c.qty_sold}</td>
+                      <td className="py-3 px-3 text-right tabular font-medium text-[#16202A]">{rp(c.total_sales)}</td>
+                      <td className="py-3 pl-3 pr-5 text-right tabular text-[#15803D]">{rp(c.gross_profit)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <ul className="md:hidden m-0 p-0 list-none border-t border-[#E3E8EE] divide-y divide-[#EEF1F4]">
+              {monthly.by_category.map((c) => {
+                const share = pct(c.total_sales, monthly.total_sales)
+                return (
+                  <li key={c.category} className="px-4 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-[13.5px] font-medium text-[#16202A]">{c.category}</span>
+                      <span className="text-[13.5px] font-medium tabular text-[#16202A]">{rp(c.total_sales)}</span>
                     </div>
-                  ))}
-                </div>
-              </>
-            )}
+                    <div className="mt-1.5 h-1.5 rounded-full bg-[#EEF1F4]">
+                      <div className="h-full rounded-full bg-[#1769AA]" style={{ width: `${share}%` }} />
+                    </div>
+                    <div className="mt-1 flex justify-between text-[12px] text-[#556270] tabular">
+                      <span>
+                        {c.qty_sold} {tr('terjual', 'sold')} · {share}%
+                      </span>
+                      <span className="text-[#15803D]">
+                        {tr('laba', 'profit')} {rp(c.gross_profit)}
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
+      </div>
+    </>
+  )
+
+  const cashRows = daily
+    ? [
+        { label: tr('Tunai', 'Cash'), sale: daily.new_sale_cash, settle: daily.settlement_cash, total: daily.total_cash },
+        { label: 'Transfer', sale: daily.new_sale_transfer, settle: daily.settlement_transfer, total: daily.total_transfer },
+        { label: 'QRIS', sale: daily.new_sale_qris, settle: daily.settlement_qris, total: daily.total_qris },
+      ]
+    : []
+  const cashTotal = cashRows.reduce((s, r) => s + r.total, 0)
+
+  const dayBody = daily && (
+    <>
+      <div className={stripCls}>
+        <Stat label={tr('Penjualan', 'Sales')} value={rp(daily.total_sales)} note={`${daily.total_units_sold} ${tr('unit terjual', 'units sold')}`} />
+        <Stat label={tr('Modal (HPP)', 'Cost of goods')} value={rp(daily.total_cost)} note={tr('harga modal rata-rata', 'average cost')} />
+        <Stat label={tr('Laba kotor', 'Gross profit')} value={rp(daily.gross_profit)} note={tr('penjualan − modal', 'sales − cost')} />
+        <Stat label={tr('Pengeluaran', 'Expenses')} value={rp(daily.total_expenses)} note={tr('biaya operasional', 'operating costs')} />
+      </div>
+
+      <div className="border-t border-[#E3E8EE]">
+        <div className="px-4 md:px-5 py-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <span className="text-[14px] font-semibold text-[#16202A]">{tr('Uang masuk', 'Cash in')}</span>
+          <span className="text-[12.5px] text-[#556270]">
+            {tr('piutang baru', 'new receivables')} <span className="font-medium text-[#B45309] tabular">{rp(daily.new_receivable)}</span>
+          </span>
+        </div>
+        <table className="w-full text-[12.5px] md:text-[13px] border-collapse">
+          <thead>
+            <tr className="bg-[#F8FAFC] border-y border-[#E3E8EE] text-left text-[12px] md:text-[12.5px] text-[#556270]">
+              <th className="py-2.5 pl-4 md:pl-5 pr-2 font-medium">{tr('Metode', 'Method')}</th>
+              <th className="py-2.5 px-2 md:px-3 font-medium text-right">{tr('Nota baru', 'New sales')}</th>
+              <th className="py-2.5 px-2 md:px-3 font-medium text-right">{tr('Pelunasan', 'Settled')}</th>
+              <th className="py-2.5 pl-2 md:pl-3 pr-4 md:pr-5 font-medium text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cashRows.map((r) => (
+              <tr key={r.label} className="border-b border-[#EEF1F4]">
+                <td className="py-3 pl-4 md:pl-5 pr-2 text-[#16202A]">{r.label}</td>
+                <td className="py-3 px-2 md:px-3 text-right tabular text-[#414D5A]">{rp(r.sale)}</td>
+                <td className="py-3 px-2 md:px-3 text-right tabular text-[#414D5A]">{rp(r.settle)}</td>
+                <td className="py-3 pl-2 md:pl-3 pr-4 md:pr-5 text-right tabular font-medium text-[#16202A]">{rp(r.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="bg-[#F8FAFC]">
+              <td colSpan={3} className="py-3 pl-4 md:pl-5 pr-2 font-semibold text-[#16202A]">
+                {tr('Total uang masuk', 'Total cash in')}
+              </td>
+              <td className="py-3 pl-2 md:pl-3 pr-4 md:pr-5 text-right tabular text-[15px] font-semibold text-[#1769AA]">{rp(cashTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </>
+  )
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+        <div>
+          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{t.title_reports}</h1>
+          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+            {period === 'month' ? monthLabel(month, lang) : dateLabel(date, lang)} · {tr('omzet, laba, dan uang masuk toko', 'revenue, profit and cash in')}
+          </p>
+        </div>
+        <a href={exportHref} onClick={() => onToast(tr('File Excel sedang diunduh...', 'Downloading Excel file...'))} className={`${btnSecondary} no-underline`}>
+          <FileSpreadsheet size={15} className="text-[#16A34A]" />
+          {t.reports_export}
+        </a>
+      </div>
+
+      <section className={card}>
+        <Tabs
+          label={tr('Periode laporan', 'Report period')}
+          value={period}
+          onChange={setPeriod}
+          items={[
+            { key: 'month', label: tr('Bulanan', 'Monthly') },
+            { key: 'day', label: tr('Harian', 'Daily') },
+          ]}
+          right={<div className="w-[172px] sm:w-[180px]">{picker}</div>}
+        />
+        {period === 'month' ? (monthBody ?? (loading ? loadingRow : null)) : (dayBody ?? (loading ? loadingRow : null))}
+      </section>
+
+      <div className={`${card} mt-4 px-4 md:px-5 py-3.5 flex flex-wrap items-center gap-3`}>
+        <span className="w-9 h-9 shrink-0 rounded-xl bg-[#F3F5F7] grid place-items-center text-[#414D5A]">
+          <Database size={17} />
+        </span>
+        <div className="flex-1 min-w-[180px]">
+          <div className="text-[13.5px] font-medium text-[#16202A]">{t.reports_backup}</div>
+          <div className="text-[12.5px] text-[#556270]">
+            {tr('Unduh salinan lengkap data toko, lalu simpan di tempat aman.', 'Download a full copy of the store data and keep it safe.')}
           </div>
-        </section>
-      )}
+        </div>
+        <a href="/api/backup" className={`${btnSecondary} no-underline`}>
+          {tr('Unduh backup', 'Download backup')}
+        </a>
+      </div>
     </div>
   )
 }

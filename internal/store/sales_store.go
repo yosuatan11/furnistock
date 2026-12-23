@@ -17,14 +17,21 @@ func (s *SQLiteStore) ListSales(ctx context.Context, dateFilter string, onlyRece
 		WHERE 1=1
 	`
 	var args []any
-	if strings.TrimSpace(dateFilter) != "" {
+	limit := " LIMIT 100"
+	switch d := strings.TrimSpace(dateFilter); len(d) {
+	case 0:
+	case 7: // a whole month, "2026-12": every note in it
+		query += " AND substr(sale_date, 1, 7) = ?"
+		args = append(args, d)
+		limit = ""
+	default:
 		query += " AND sale_date = ?"
-		args = append(args, strings.TrimSpace(dateFilter))
+		args = append(args, d)
 	}
 	if onlyReceivable {
 		query += " AND status IN ('partial', 'credit') AND paid_amount < total_amount"
 	}
-	query += " ORDER BY id DESC LIMIT 100"
+	query += " ORDER BY id DESC" + limit
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {

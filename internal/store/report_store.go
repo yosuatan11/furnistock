@@ -277,6 +277,7 @@ func (s *SQLiteStore) GetDashboardData(ctx context.Context, date, month string, 
 	if err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'monthly_sales_target'`).Scan(&targetStr); err == nil {
 		if v, err := strconv.ParseInt(targetStr, 10, 64); err == nil && v > 0 {
 			out.MonthlyTarget = v
+			out.MonthlyTargetSet = true
 		}
 	} else if err != sql.ErrNoRows {
 		return DashboardData{}, err
@@ -320,10 +321,11 @@ func (s *SQLiteStore) GetDashboardData(ctx context.Context, date, month string, 
 		SELECT COALESCE(SUM(current_stock * cost_price), 0),
 		       COALESCE(SUM(current_stock), 0),
 		       COUNT(*),
-		       COALESCE(SUM(CASE WHEN current_stock <= 2 THEN 1 ELSE 0 END), 0)
+		       COALESCE(SUM(CASE WHEN current_stock <= 2 THEN 1 ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN current_stock <= 0 THEN 1 ELSE 0 END), 0)
 		FROM product_variants
 		WHERE deleted_at IS NULL`,
-	).Scan(&stockCostVal, &out.TotalStockUnits, &out.TotalProductCount, &out.LowStockCount); err != nil {
+	).Scan(&stockCostVal, &out.TotalStockUnits, &out.TotalProductCount, &out.LowStockCount, &out.OutOfStockCount); err != nil {
 		return DashboardData{}, err
 	}
 	if isOwner {
@@ -413,10 +415,34 @@ func (s *SQLiteStore) GetDashboardData(ctx context.Context, date, month string, 
 	}
 	salesTrendRows.Close()
 
+	// Units sold are counted by invoice date from non-void sales, so backdated
+	// invoices land in the right month and voided ones are excluded.
+	soldRows, err := s.db.QueryContext(ctx, `
+		SELECT substr(s.sale_date, 1, 7) AS ym, COALESCE(SUM(si.qty), 0)
+		FROM sale_items si
+		JOIN sales s ON s.id = si.sale_id
+		WHERE s.sale_date >= ? AND s.status != 'void'
+		GROUP BY ym`, minMonth,
+	)
+	if err != nil {
+		return DashboardData{}, err
+	}
+	for soldRows.Next() {
+		var ym string
+		var qty int
+		if err := soldRows.Scan(&ym, &qty); err == nil {
+			if pt, ok := trendMap[ym]; ok {
+				pt.StockOutQty = qty
+			}
+		}
+	}
+	soldRows.Close()
+
+	// Stock received: purchases only ("in"); opening stock is not a purchase.
 	stockTrendRows, err := s.db.QueryContext(ctx, `
 		SELECT substr(created_at, 1, 7) AS ym, type, COALESCE(SUM(qty), 0)
 		FROM stock_movements
-		WHERE created_at >= ?
+		WHERE created_at >= ? AND type = 'in'
 		GROUP BY ym, type`, minMonth,
 	)
 	if err != nil {
@@ -427,11 +453,8 @@ func (s *SQLiteStore) GetDashboardData(ctx context.Context, date, month string, 
 		var qty int
 		if err := stockTrendRows.Scan(&ym, &mType, &qty); err == nil {
 			if pt, ok := trendMap[ym]; ok {
-				switch mType {
-				case "initial", "in", "return":
+				if mType == "in" {
 					pt.StockInQty += qty
-				case "out":
-					pt.StockOutQty += qty
 				}
 			}
 		}
@@ -475,10 +498,14 @@ func (s *SQLiteStore) GetDashboardData(ctx context.Context, date, month string, 
 		return list, rows.Err()
 	}
 	if top, err := loadTop(m); err == nil {
+		out.TopProductsScope = "month"
 		if len(top) > 0 {
 			out.TopProducts = top
 		} else if fallback, err := loadTop(""); err == nil {
 			out.TopProducts = fallback
+			if len(fallback) > 0 {
+				out.TopProductsScope = "all"
+			}
 		}
 	}
 

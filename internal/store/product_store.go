@@ -224,7 +224,7 @@ func (s *SQLiteStore) RestoreVariant(ctx context.Context, variantID int64) (Prod
 
 func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, category, brand, unit, created_at
+		SELECT id, name, category, brand, unit, created_at, options
 		FROM products
 		ORDER BY id DESC
 	`)
@@ -237,9 +237,11 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 	prodIdx := make(map[int64]int)
 	for rows.Next() {
 		var p Product
-		if err := rows.Scan(&p.ID, &p.Name, &p.Category, &p.Brand, &p.Unit, &p.CreatedAt); err != nil {
+		var rawOpts string
+		if err := rows.Scan(&p.ID, &p.Name, &p.Category, &p.Brand, &p.Unit, &p.CreatedAt, &rawOpts); err != nil {
 			return nil, err
 		}
+		p.Options = decodeOptions(rawOpts)
 		p.Variants = []ProductVariant{}
 		prodIdx[p.ID] = len(products)
 		products = append(products, p)
@@ -254,7 +256,7 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 		       v.initial_stock,
 		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0) AS stock_in,
 		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0) AS stock_out,
-		       v.current_stock, v.created_at
+		       v.current_stock, v.created_at, v.option_values
 		FROM product_variants v
 		JOIN products p ON p.id = v.product_id
 		WHERE v.deleted_at IS NULL
@@ -267,13 +269,15 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 
 	for vRows.Next() {
 		var v ProductVariant
+		var rawVals string
 		if err := vRows.Scan(
 			&v.ID, &v.ProductID, &v.ProductName, &v.Category, &v.Brand, &v.Unit,
 			&v.Code, &v.VariantName, &v.CostPrice, &v.DefaultSellPrice,
-			&v.InitialStock, &v.StockIn, &v.StockOut, &v.CurrentStock, &v.CreatedAt,
+			&v.InitialStock, &v.StockIn, &v.StockOut, &v.CurrentStock, &v.CreatedAt, &rawVals,
 		); err != nil {
 			return nil, err
 		}
+		v.OptionValues = decodeValues(rawVals)
 		if idx, ok := prodIdx[v.ProductID]; ok {
 			products[idx].Variants = append(products[idx].Variants, v)
 		}
@@ -294,20 +298,32 @@ func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {
 func (s *SQLiteStore) CreateProduct(ctx context.Context, in CreateProductInput) (Product, error) {
 	name := strings.TrimSpace(in.Name)
 	cat := strings.TrimSpace(in.Category)
-	code := strings.TrimSpace(strings.ToUpper(in.Code))
+	brand := strings.TrimSpace(in.Brand)
 	unit := strings.TrimSpace(in.Unit)
-	vname := strings.TrimSpace(in.VariantName)
-	if name == "" || cat == "" || code == "" {
+	if name == "" || cat == "" {
 		return Product{}, ErrInvalidInput
 	}
 	if unit == "" {
 		unit = "Unit"
 	}
-	if vname == "" {
-		vname = "Standard"
+	opts, err := normalizeOptions(in.Options)
+	if err != nil {
+		return Product{}, err
 	}
-	if in.CostPrice < 0 || in.DefaultSellPrice < 0 || in.InitialStock < 0 {
-		return Product{}, ErrInvalidInput
+	list := in.Variants
+	if len(list) == 0 {
+		// Single-variant form: the variant fields sit on the product input itself.
+		vname := strings.TrimSpace(in.VariantName)
+		if vname == "" {
+			vname = "Standard"
+		}
+		list = []CreateVariantInput{{Code: in.Code, VariantName: vname, CostPrice: in.CostPrice, DefaultSellPrice: in.DefaultSellPrice, InitialStock: in.InitialStock}}
+	}
+	if len(opts) > 0 && len(in.Variants) == 0 {
+		return Product{}, invalidf("pilih minimal satu kombinasi varian")
+	}
+	if len(list) > 200 {
+		return Product{}, invalidf("maksimal 200 varian sekaligus")
 	}
 
 	nowStr := time.Now().Format(time.RFC3339)
@@ -318,132 +334,36 @@ func (s *SQLiteStore) CreateProduct(ctx context.Context, in CreateProductInput) 
 	defer func() { _ = tx.Rollback() }()
 
 	pr, err := tx.ExecContext(ctx,
-		`INSERT INTO products (name, category, brand, unit, created_at) VALUES (?, ?, ?, ?, ?)`,
-		name, cat, strings.TrimSpace(in.Brand), unit, nowStr,
+		`INSERT INTO products (name, category, brand, unit, created_at, options) VALUES (?, ?, ?, ?, ?, ?)`,
+		name, cat, brand, unit, nowStr, encodeJSON(opts),
 	)
 	if err != nil {
 		return Product{}, err
 	}
 	pid, _ := pr.LastInsertId()
 
-	vr, err := tx.ExecContext(ctx,
-		`INSERT INTO product_variants (product_id, code, variant_name, cost_price, default_sell_price, initial_stock, current_stock, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		pid, code, vname, in.CostPrice, in.DefaultSellPrice, in.InitialStock, in.InitialStock, nowStr,
-	)
-	if err != nil {
-		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
-			return Product{}, ErrDuplicateCode
-		}
-		return Product{}, err
-	}
-	vid, _ := vr.LastInsertId()
-
-	if in.InitialStock > 0 {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at)
-			 VALUES (?, 'initial', ?, ?, 'STOK-AWAL', 'Stok awal barang baru', '', ?)`,
-			vid, in.InitialStock, in.CostPrice, nowStr,
-		); err != nil {
+	combos := map[string]int64{}
+	variants := make([]ProductVariant, 0, len(list))
+	for _, vin := range list {
+		v, err := insertVariantTx(ctx, tx, pid, opts, combos, vin, nowStr)
+		if err != nil {
 			return Product{}, err
 		}
+		v.ProductName, v.Category, v.Brand, v.Unit = name, cat, brand, unit
+		variants = append(variants, v)
 	}
-
 	if err := tx.Commit(); err != nil {
 		return Product{}, err
 	}
-
-	return Product{
-		ID:        pid,
-		Name:      name,
-		Category:  cat,
-		Brand:     strings.TrimSpace(in.Brand),
-		Unit:      unit,
-		CreatedAt: nowStr,
-		Variants: []ProductVariant{{
-			ID:               vid,
-			ProductID:        pid,
-			ProductName:      name,
-			Category:         cat,
-			Brand:            strings.TrimSpace(in.Brand),
-			Unit:             unit,
-			Code:             code,
-			VariantName:      vname,
-			CostPrice:        in.CostPrice,
-			DefaultSellPrice: in.DefaultSellPrice,
-			InitialStock:     in.InitialStock,
-			CurrentStock:     in.InitialStock,
-			CreatedAt:        nowStr,
-		}},
-	}, nil
+	return Product{ID: pid, Name: name, Category: cat, Brand: brand, Unit: unit, CreatedAt: nowStr, Options: opts, Variants: variants}, nil
 }
 
 func (s *SQLiteStore) CreateVariant(ctx context.Context, in CreateVariantInput) (ProductVariant, error) {
-	code := strings.TrimSpace(strings.ToUpper(in.Code))
-	vname := strings.TrimSpace(in.VariantName)
-	if in.ProductID <= 0 || code == "" || vname == "" || in.CostPrice < 0 || in.DefaultSellPrice < 0 || in.InitialStock < 0 {
-		return ProductVariant{}, ErrInvalidInput
-	}
-
-	var p Product
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, category, brand, unit FROM products WHERE id = ?`, in.ProductID).
-		Scan(&p.ID, &p.Name, &p.Category, &p.Brand, &p.Unit)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ProductVariant{}, ErrNotFound
-	}
+	list, err := s.CreateVariants(ctx, in.ProductID, []CreateVariantInput{in})
 	if err != nil {
 		return ProductVariant{}, err
 	}
-
-	nowStr := time.Now().Format(time.RFC3339)
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return ProductVariant{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	vr, err := tx.ExecContext(ctx,
-		`INSERT INTO product_variants (product_id, code, variant_name, cost_price, default_sell_price, initial_stock, current_stock, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.ProductID, code, vname, in.CostPrice, in.DefaultSellPrice, in.InitialStock, in.InitialStock, nowStr,
-	)
-	if err != nil {
-		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
-			return ProductVariant{}, ErrDuplicateCode
-		}
-		return ProductVariant{}, err
-	}
-	vid, _ := vr.LastInsertId()
-
-	if in.InitialStock > 0 {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at)
-			 VALUES (?, 'initial', ?, ?, 'STOK-AWAL', 'Stok awal varian baru', '', ?)`,
-			vid, in.InitialStock, in.CostPrice, nowStr,
-		); err != nil {
-			return ProductVariant{}, err
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return ProductVariant{}, err
-	}
-
-	return ProductVariant{
-		ID:               vid,
-		ProductID:        p.ID,
-		ProductName:      p.Name,
-		Category:         p.Category,
-		Brand:            p.Brand,
-		Unit:             p.Unit,
-		Code:             code,
-		VariantName:      vname,
-		CostPrice:        in.CostPrice,
-		DefaultSellPrice: in.DefaultSellPrice,
-		InitialStock:     in.InitialStock,
-		CurrentStock:     in.InitialStock,
-		CreatedAt:        nowStr,
-	}, nil
+	return list[0], nil
 }
 
 func (s *SQLiteStore) UpdateVariant(ctx context.Context, variantID int64, in UpdateVariantInput) (ProductVariant, error) {
@@ -483,7 +403,46 @@ func (s *SQLiteStore) UpdateVariant(ctx context.Context, variantID int64, in Upd
 	if vname == "" {
 		vname = "Standard"
 	}
-	if _, err := tx.ExecContext(ctx,
+	// On a product with options the name always follows the option values.
+	opts, err := loadProductOptions(ctx, tx, productID)
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	if len(opts) > 0 {
+		var rawVals string
+		if err := tx.QueryRowContext(ctx, `SELECT option_values FROM product_variants WHERE id = ?`, variantID).Scan(&rawVals); err != nil {
+			return ProductVariant{}, err
+		}
+		vals := decodeValues(rawVals)
+		if in.OptionValues != nil {
+			cleaned, err := cleanValues(opts, in.OptionValues)
+			if err != nil {
+				return ProductVariant{}, err
+			}
+			combos, err := activeCombos(ctx, tx, productID)
+			if err != nil {
+				return ProductVariant{}, err
+			}
+			if other, dup := combos[comboKey(cleaned)]; dup && other != variantID {
+				return ProductVariant{}, invalidf("varian %s sudah ada", composeVariantName(cleaned))
+			}
+			vals = cleaned
+			if _, err := tx.ExecContext(ctx, `UPDATE product_variants SET option_values = ? WHERE id = ?`, encodeJSON(vals), variantID); err != nil {
+				return ProductVariant{}, err
+			}
+		}
+		if len(vals) > 0 {
+			vname = composeVariantName(vals)
+		}
+	}
+	if in.KeepCostPrice {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE product_variants SET variant_name = ?, default_sell_price = ? WHERE id = ?`,
+			vname, in.DefaultSellPrice, variantID,
+		); err != nil {
+			return ProductVariant{}, err
+		}
+	} else if _, err := tx.ExecContext(ctx,
 		`UPDATE product_variants SET variant_name = ?, cost_price = ?, default_sell_price = ? WHERE id = ?`,
 		vname, in.CostPrice, in.DefaultSellPrice, variantID,
 	); err != nil {
@@ -510,6 +469,12 @@ func (s *SQLiteStore) UpdateVariant(ctx context.Context, variantID int64, in Upd
 		&out.Code, &out.VariantName, &out.CostPrice, &out.DefaultSellPrice,
 		&out.InitialStock, &out.StockIn, &out.StockOut, &out.CurrentStock, &out.CreatedAt,
 	)
+	if err == nil {
+		var rawVals string
+		if err = s.db.QueryRowContext(ctx, `SELECT option_values FROM product_variants WHERE id = ?`, variantID).Scan(&rawVals); err == nil {
+			out.OptionValues = decodeValues(rawVals)
+		}
+	}
 	return out, err
 }
 
@@ -549,7 +514,8 @@ func (s *SQLiteStore) RecordStockMovement(ctx context.Context, in RecordStockInp
 	}
 
 	nextCost := curCost
-	if in.Type == "in" && in.UpdateCostPrice && in.UnitCost >= 0 {
+	// A zero unit cost means "unknown", never "free": it must not drag the average down.
+	if in.Type == "in" && in.UpdateCostPrice && in.UnitCost > 0 {
 		totalQty := curStock + in.Qty
 		if totalQty > 0 {
 			nextCost = (int64(curStock)*curCost + int64(in.Qty)*in.UnitCost) / int64(totalQty)

@@ -2,9 +2,9 @@
 
 @layer base {
   :root {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    color: #111827;
-    background-color: #F3F5F8;
+    font-family: 'Onest', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #16202A;
+    background-color: #F3F5F7;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -20,5 +20,94 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse {
     animation: none;
+  }
+}
+
+/* Form focus: unlayered so it wins over border utilities */
+input:not([type='checkbox']):not([type='radio']):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #1769aa;
+  box-shadow: 0 0 0 4px rgba(23, 105, 170, 0.12);
+}
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+/* Edge-to-edge tables inside padded cards */
+.fs-bleed th:first-child,
+.fs-bleed td:first-child {
+  padding-left: 20px;
+}
+.fs-bleed th:last-child,
+.fs-bleed td:last-child {
+  padding-right: 20px;
+}
+.fs-bleed tbody tr:last-child {
+  border-bottom: 0;
+}
+
+/* Custom select chevron with breathing room on the right */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23556270' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  padding-right: 38px;
+}
+
+/* Hide number spinners: they sit flush against the right edge */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+
+/* Mobile "Lainnya" sheet */
+@keyframes fs-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes fs-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.fs-sheet-up {
+  animation: fs-sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fs-fade-in {
+  animation: fs-fade-in 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-sheet-up,
+  .fs-fade-in {
+    animation: none;
+  }
+}
+
+/* Phones: iOS Safari zooms into any field with text under 16px on focus.
+   Keep fields at 16px there so the page stays put while typing. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }

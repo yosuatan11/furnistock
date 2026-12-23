@@ -22,6 +22,8 @@ export interface ProductVariant {
   unit?: string
   code: string
   variant_name: string
+  /** One value per product option, in option order; empty/null for free-text variants. */
+  option_values?: string[] | null
   cost_price: number
   default_sell_price: number
   initial_stock: number
@@ -38,7 +40,37 @@ export interface Product {
   brand: string
   unit: string
   created_at: string
+  /** Variation dimensions (e.g. Ukuran, Tipe). Empty for free-text variants. */
+  options?: ProductOption[] | null
   variants: ProductVariant[]
+}
+
+export interface ProductOption {
+  name: string
+  values: string[]
+}
+
+export interface NewVariantRow {
+  code: string
+  variant_name?: string
+  option_values?: string[]
+  cost_price: number
+  default_sell_price: number
+  initial_stock: number
+}
+
+export interface OptionEdit {
+  name: string
+  values: string[]
+  /** Index of the existing option this continues; null for a new option. */
+  from: number | null
+  renames?: Record<string, string>
+}
+
+export interface SetOptionsPayload {
+  options: OptionEdit[]
+  /** variant id → one value per option */
+  assign?: Record<number, string[]>
 }
 
 export interface CreateProductPayload {
@@ -51,6 +83,8 @@ export interface CreateProductPayload {
   cost_price: number
   default_sell_price: number
   initial_stock: number
+  options?: ProductOption[]
+  variants?: NewVariantRow[]
 }
 
 export interface CreateVariantPayload {
@@ -68,8 +102,73 @@ export interface UpdateVariantPayload {
   brand: string
   unit: string
   variant_name: string
+  option_values?: string[]
   cost_price: number
   default_sell_price: number
+}
+
+export interface PurchaseItem {
+  id: number
+  variant_id: number
+  variant_code: string
+  item_name: string
+  qty: number
+  unit_cost: number
+}
+
+export interface Purchase {
+  id: number
+  purchase_no: string
+  purchase_date: string
+  supplier: string
+  supplier_ref: string
+  total_amount: number
+  notes: string
+  created_by: string
+  created_at: string
+  voided_at: string
+  void_reason: string
+  voided_by: string
+  items: PurchaseItem[]
+}
+
+export interface CreatePurchasePayload {
+  purchase_date: string
+  supplier: string
+  supplier_ref: string
+  notes: string
+  items: { variant_id: number; qty: number; unit_cost: number }[]
+}
+
+export interface StockOpnameItem {
+  variant_id: number
+  variant_code: string
+  item_name: string
+  system_qty: number
+  counted_qty: number
+  unit_cost: number
+}
+
+export interface StockOpname {
+  id: number
+  opname_no: string
+  opname_date: string
+  notes: string
+  created_by: string
+  created_at: string
+  items: StockOpnameItem[]
+}
+
+export interface OpnameDraft {
+  id: number
+  opname_date: string
+  notes: string
+  /** variant id → counted quantity; keys arrive as strings from JSON */
+  counts: Record<string, number>
+  created_by: string
+  created_at: string
+  updated_by: string
+  updated_at: string
 }
 
 export interface RecordStockPayload {
@@ -204,10 +303,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   me: () => request<User>('/api/auth/me'),
-  login: (username: string, password: string) =>
+  login: (username: string, password: string, remember = false) =>
     request<User>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, remember }),
     }),
   logout: () => request<{ status: string }>('/api/auth/logout', { method: 'POST' }),
   changePassword: (old_password: string, new_password: string) =>
@@ -221,24 +320,32 @@ export const api = {
   deleteUser: (id: number) => request<{ status: string }>(`/api/users/${id}`, { method: 'DELETE' }),
 
   listCategories: () => request<Category[]>('/api/categories'),
-  createCategory: (name: string) =>
-    request<Category>('/api/categories', { method: 'POST', body: JSON.stringify({ name }) }),
-  updateCategory: (id: number, name: string) =>
-    request<Category>(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
-  deleteCategory: (id: number) =>
-    request<{ status: string }>(`/api/categories/${id}`, { method: 'DELETE' }),
+  createCategory: (name: string) => request<Category>('/api/categories', { method: 'POST', body: JSON.stringify({ name }) }),
+  updateCategory: (id: number, name: string) => request<Category>(`/api/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  deleteCategory: (id: number) => request<{ status: string }>(`/api/categories/${id}`, { method: 'DELETE' }),
   listProducts: () => request<Product[]>('/api/products'),
-  createProduct: (payload: CreateProductPayload) =>
-    request<Product>('/api/products', { method: 'POST', body: JSON.stringify(payload) }),
-  createVariant: (payload: CreateVariantPayload) =>
-    request<ProductVariant>('/api/variants', { method: 'POST', body: JSON.stringify(payload) }),
-  updateVariant: (id: number, payload: UpdateVariantPayload) =>
-    request<ProductVariant>(`/api/variants/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
-  deleteVariant: (id: number) =>
-    request<{ status: string }>(`/api/variants/${id}`, { method: 'DELETE' }),
+  createProduct: (payload: CreateProductPayload) => request<Product>('/api/products', { method: 'POST', body: JSON.stringify(payload) }),
+  createVariant: (payload: CreateVariantPayload) => request<ProductVariant>('/api/variants', { method: 'POST', body: JSON.stringify(payload) }),
+  createVariants: (productId: number, variants: NewVariantRow[]) =>
+    request<ProductVariant[]>(`/api/products/${productId}/variants`, { method: 'POST', body: JSON.stringify({ variants }) }),
+  setProductOptions: (productId: number, payload: SetOptionsPayload) =>
+    request<{ status: string }>(`/api/products/${productId}/options`, { method: 'PUT', body: JSON.stringify(payload) }),
+  updateVariant: (id: number, payload: UpdateVariantPayload) => request<ProductVariant>(`/api/variants/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteVariant: (id: number) => request<{ status: string }>(`/api/variants/${id}`, { method: 'DELETE' }),
+  listPurchases: (month = '') => request<Purchase[]>(`/api/purchases${month ? `?month=${month}` : ''}`),
+  createPurchase: (payload: CreatePurchasePayload) => request<Purchase>('/api/purchases', { method: 'POST', body: JSON.stringify(payload) }),
+  voidPurchase: (id: number, reason: string) => request<Purchase>(`/api/purchases/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  listStockOpnames: () => request<StockOpname[]>('/api/stock-opnames'),
+  listOpnameDrafts: () => request<OpnameDraft[]>('/api/stock-opname-drafts'),
+  createOpnameDraft: (opname_date: string) => request<OpnameDraft>('/api/stock-opname-drafts', { method: 'POST', body: JSON.stringify({ opname_date }) }),
+  updateOpnameDraft: (id: number, payload: { opname_date: string; notes: string; counts: Record<number, number> }) =>
+    request<OpnameDraft>(`/api/stock-opname-drafts/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteOpnameDraft: (id: number) => request<{ ok: boolean }>(`/api/stock-opname-drafts/${id}`, { method: 'DELETE' }),
+  applyOpnameDraft: (id: number) => request<StockOpname>(`/api/stock-opname-drafts/${id}/apply`, { method: 'POST' }),
+  createStockOpname: (payload: { opname_date: string; notes: string; items: { variant_id: number; counted_qty: number }[] }) =>
+    request<StockOpname>('/api/stock-opnames', { method: 'POST', body: JSON.stringify(payload) }),
   listArchivedVariants: () => request<ProductVariant[]>('/api/variants/archived'),
-  restoreVariant: (id: number) =>
-    request<ProductVariant>(`/api/variants/${id}/restore`, { method: 'POST' }),
+  restoreVariant: (id: number) => request<ProductVariant>(`/api/variants/${id}/restore`, { method: 'POST' }),
   recordStock: (payload: RecordStockPayload) =>
     request<{ variant: ProductVariant }>('/api/stock-movements', {
       method: 'POST',
@@ -251,19 +358,14 @@ export const api = {
     if (receivable) q.set('receivable', '1')
     return request<Sale[]>(`/api/sales?${q.toString()}`)
   },
-  createSale: (payload: CreateSalePayload) =>
-    request<Sale>('/api/sales', { method: 'POST', body: JSON.stringify(payload) }),
+  createSale: (payload: CreateSalePayload) => request<Sale>('/api/sales', { method: 'POST', body: JSON.stringify(payload) }),
   addSalePayment: (saleId: number, payload: { payment_date: string; method: string; amount: number; notes: string }) =>
     request<Sale>(`/api/sales/${saleId}/payments`, { method: 'POST', body: JSON.stringify(payload) }),
-  voidSale: (saleId: number, reason: string) =>
-    request<Sale>(`/api/sales/${saleId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  voidSale: (saleId: number, reason: string) => request<Sale>(`/api/sales/${saleId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
-  listExpenses: (month = '') =>
-    request<Expense[]>(`/api/expenses${month ? `?month=${encodeURIComponent(month)}` : ''}`),
-  createExpense: (payload: CreateExpensePayload) =>
-    request<Expense>('/api/expenses', { method: 'POST', body: JSON.stringify(payload) }),
-  deleteExpense: (id: number) =>
-    request<{ status: string }>(`/api/expenses/${id}`, { method: 'DELETE' }),
+  listExpenses: (month = '') => request<Expense[]>(`/api/expenses${month ? `?month=${encodeURIComponent(month)}` : ''}`),
+  createExpense: (payload: CreateExpensePayload) => request<Expense>('/api/expenses', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteExpense: (id: number) => request<{ status: string }>(`/api/expenses/${id}`, { method: 'DELETE' }),
   listExpenseCategories: () => request<ExpenseCategory[]>('/api/expense-categories'),
   createExpenseCategory: (name: string) =>
     request<ExpenseCategory>('/api/expense-categories', {
@@ -275,25 +377,18 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ name }),
     }),
-  deleteExpenseCategory: (id: number) =>
-    request<{ status: string }>(`/api/expense-categories/${id}`, { method: 'DELETE' }),
+  deleteExpenseCategory: (id: number) => request<{ status: string }>(`/api/expense-categories/${id}`, { method: 'DELETE' }),
 
-  listStockMovements: (variantId: number) =>
-    request<StockMovement[]>(`/api/variants/${variantId}/movements`),
+  listStockMovements: (variantId: number) => request<StockMovement[]>(`/api/variants/${variantId}/movements`),
 
-  getDashboard: (date: string, month: string) =>
-    request<DashboardData>(
-      `/api/dashboard?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`
-    ),
+  getDashboard: (date: string, month: string) => request<DashboardData>(`/api/dashboard?date=${encodeURIComponent(date)}&month=${encodeURIComponent(month)}`),
   setMonthlyTarget: (target: number) =>
     request<{ monthly_target: number }>('/api/dashboard/target', {
       method: 'PUT',
       body: JSON.stringify({ target }),
     }),
-  getDailyReport: (date: string) =>
-    request<DailyReport>(`/api/reports/daily?date=${encodeURIComponent(date)}`),
-  getMonthlyReport: (month: string) =>
-    request<MonthlyReport>(`/api/reports/monthly?month=${encodeURIComponent(month)}`),
+  getDailyReport: (date: string) => request<DailyReport>(`/api/reports/daily?date=${encodeURIComponent(date)}`),
+  getMonthlyReport: (month: string) => request<MonthlyReport>(`/api/reports/monthly?month=${encodeURIComponent(month)}`),
 }
 
 export interface ExpenseCategory {
@@ -391,17 +486,20 @@ export interface DashboardData {
   month_sales: number
   month_invoice_count: number
   monthly_target: number
+  monthly_target_set: boolean
   total_stock_value: number
   total_stock_units: number
   total_product_count: number
   total_receivable: number
   receivable_count: number
   low_stock_count: number
+  out_of_stock_count: number
   today_cash: number
   today_transfer: number
   today_qris: number
   today_expenses: number
   monthly_trend: MonthlyTrendPoint[]
   top_products: TopProductItem[]
+  top_products_scope: 'month' | 'all'
   recent_activities: RecentActivityItem[]
 }

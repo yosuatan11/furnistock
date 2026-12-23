@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
@@ -39,31 +40,57 @@ type Category struct {
 }
 
 type Product struct {
-	ID        int64            `json:"id"`
-	Name      string           `json:"name"`
-	Category  string           `json:"category"`
-	Brand     string           `json:"brand"`
-	Unit      string           `json:"unit"`
-	CreatedAt string           `json:"created_at"`
-	Variants  []ProductVariant `json:"variants"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Category  string `json:"category"`
+	Brand     string `json:"brand"`
+	Unit      string `json:"unit"`
+	CreatedAt string `json:"created_at"`
+	// Options are the variation dimensions (e.g. Ukuran, Tipe); empty for free-text variants.
+	Options  []ProductOption  `json:"options"`
+	Variants []ProductVariant `json:"variants"`
+}
+
+// ProductOption is one variation dimension and its allowed values, in display order.
+type ProductOption struct {
+	Name   string   `json:"name"`
+	Values []string `json:"values"`
+}
+
+// OptionEdit is one option in a SetProductOptions request.
+type OptionEdit struct {
+	Name   string   `json:"name"`
+	Values []string `json:"values"`
+	// From is the index of the existing option this one continues; nil for a new option.
+	From *int `json:"from"`
+	// Renames maps an existing value to its new spelling.
+	Renames map[string]string `json:"renames"`
+}
+
+type SetProductOptionsInput struct {
+	Options []OptionEdit `json:"options"`
+	// Assign sets a variant's values explicitly (variant id → one value per option).
+	Assign map[int64][]string `json:"assign"`
 }
 
 type ProductVariant struct {
-	ID               int64  `json:"id"`
-	ProductID        int64  `json:"product_id"`
-	ProductName      string `json:"product_name,omitempty"`
-	Category         string `json:"category,omitempty"`
-	Brand            string `json:"brand,omitempty"`
-	Unit             string `json:"unit,omitempty"`
-	Code             string `json:"code"`
-	VariantName      string `json:"variant_name"`
-	CostPrice        int64  `json:"cost_price"`
-	DefaultSellPrice int64  `json:"default_sell_price"`
-	InitialStock     int    `json:"initial_stock"`
-	StockIn          int    `json:"stock_in"`
-	StockOut         int    `json:"stock_out"`
-	CurrentStock     int    `json:"current_stock"`
-	CreatedAt        string `json:"created_at"`
+	ID          int64  `json:"id"`
+	ProductID   int64  `json:"product_id"`
+	ProductName string `json:"product_name,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Brand       string `json:"brand,omitempty"`
+	Unit        string `json:"unit,omitempty"`
+	Code        string `json:"code"`
+	VariantName string `json:"variant_name"`
+	// OptionValues holds one value per product option, in option order.
+	OptionValues     []string `json:"option_values"`
+	CostPrice        int64    `json:"cost_price"`
+	DefaultSellPrice int64    `json:"default_sell_price"`
+	InitialStock     int      `json:"initial_stock"`
+	StockIn          int      `json:"stock_in"`
+	StockOut         int      `json:"stock_out"`
+	CurrentStock     int      `json:"current_stock"`
+	CreatedAt        string   `json:"created_at"`
 }
 
 type CreateProductInput struct {
@@ -76,25 +103,35 @@ type CreateProductInput struct {
 	CostPrice        int64  `json:"cost_price"`
 	DefaultSellPrice int64  `json:"default_sell_price"`
 	InitialStock     int    `json:"initial_stock"`
+	// With Options and Variants set, the product is created with every listed
+	// variant instead of the single one described by the fields above.
+	Options  []ProductOption      `json:"options"`
+	Variants []CreateVariantInput `json:"variants"`
 }
 
 type CreateVariantInput struct {
-	ProductID        int64  `json:"product_id"`
-	Code             string `json:"code"`
-	VariantName      string `json:"variant_name"`
-	CostPrice        int64  `json:"cost_price"`
-	DefaultSellPrice int64  `json:"default_sell_price"`
-	InitialStock     int    `json:"initial_stock"`
+	ProductID        int64    `json:"product_id"`
+	Code             string   `json:"code"`
+	VariantName      string   `json:"variant_name"`
+	OptionValues     []string `json:"option_values"`
+	CostPrice        int64    `json:"cost_price"`
+	DefaultSellPrice int64    `json:"default_sell_price"`
+	InitialStock     int      `json:"initial_stock"`
 }
 
 type UpdateVariantInput struct {
-	ProductName      string `json:"product_name"`
-	Category         string `json:"category"`
-	Brand            string `json:"brand"`
-	Unit             string `json:"unit"`
-	VariantName      string `json:"variant_name"`
-	CostPrice        int64  `json:"cost_price"`
-	DefaultSellPrice int64  `json:"default_sell_price"`
+	ProductName string `json:"product_name"`
+	Category    string `json:"category"`
+	Brand       string `json:"brand"`
+	Unit        string `json:"unit"`
+	VariantName string `json:"variant_name"`
+	// OptionValues, when set on a product with options, replaces the variant's values (and name).
+	OptionValues     []string `json:"option_values"`
+	CostPrice        int64    `json:"cost_price"`
+	DefaultSellPrice int64    `json:"default_sell_price"`
+	// KeepCostPrice leaves cost_price untouched. Set by the API for staff, who
+	// never see the real cost and so cannot send it back.
+	KeepCostPrice bool `json:"-"`
 }
 
 type StockMovement struct {
@@ -305,24 +342,27 @@ type DashboardData struct {
 	MonthSales        int64                `json:"month_sales"`
 	MonthInvoiceCount int                  `json:"month_invoice_count"`
 	MonthlyTarget     int64                `json:"monthly_target"`
+	MonthlyTargetSet  bool                 `json:"monthly_target_set"`
 	TotalStockValue   int64                `json:"total_stock_value"`
 	TotalStockUnits   int                  `json:"total_stock_units"`
 	TotalProductCount int                  `json:"total_product_count"`
 	TotalReceivable   int64                `json:"total_receivable"`
 	ReceivableCount   int                  `json:"receivable_count"`
 	LowStockCount     int                  `json:"low_stock_count"`
+	OutOfStockCount   int                  `json:"out_of_stock_count"`
 	TodayCash         int64                `json:"today_cash"`
 	TodayTransfer     int64                `json:"today_transfer"`
 	TodayQRIS         int64                `json:"today_qris"`
 	TodayExpenses     int64                `json:"today_expenses"`
 	MonthlyTrend      []MonthlyTrendPoint  `json:"monthly_trend"`
 	TopProducts       []TopProductItem     `json:"top_products"`
+	TopProductsScope  string               `json:"top_products_scope"` // "month" or "all"
 	RecentActivities  []RecentActivityItem `json:"recent_activities"`
 }
 
 type Store interface {
 	// Auth & Users
-	Authenticate(ctx context.Context, username, password string) (User, string, error)
+	Authenticate(ctx context.Context, username, password string, ttl time.Duration) (User, string, error)
 	GetSessionUser(ctx context.Context, token string) (User, error)
 	DeleteSession(ctx context.Context, token string) error
 	ChangePassword(ctx context.Context, userID int64, oldPassword, newPassword string) error
@@ -339,11 +379,23 @@ type Store interface {
 	CreateProduct(ctx context.Context, in CreateProductInput) (Product, error)
 	CreateVariant(ctx context.Context, in CreateVariantInput) (ProductVariant, error)
 	UpdateVariant(ctx context.Context, variantID int64, in UpdateVariantInput) (ProductVariant, error)
+	CreateVariants(ctx context.Context, productID int64, list []CreateVariantInput) ([]ProductVariant, error)
+	SetProductOptions(ctx context.Context, productID int64, in SetProductOptionsInput) error
 	DeleteVariant(ctx context.Context, variantID int64) error
 	ListArchivedVariants(ctx context.Context) ([]ProductVariant, error)
 	RestoreVariant(ctx context.Context, variantID int64) (ProductVariant, error)
 	RecordStockMovement(ctx context.Context, in RecordStockInput) (StockMovement, ProductVariant, error)
 	ListStockMovements(ctx context.Context, variantID int64) ([]StockMovement, error)
+	CreatePurchase(ctx context.Context, in CreatePurchaseInput) (Purchase, error)
+	ListPurchases(ctx context.Context, month string) ([]Purchase, error)
+	VoidPurchase(ctx context.Context, id int64, reason, by string) (Purchase, error)
+	CreateStockOpname(ctx context.Context, in CreateOpnameInput) (StockOpname, error)
+	ListStockOpnames(ctx context.Context) ([]StockOpname, error)
+	ListOpnameDrafts(ctx context.Context) ([]OpnameDraft, error)
+	CreateOpnameDraft(ctx context.Context, date, by string) (OpnameDraft, error)
+	UpdateOpnameDraft(ctx context.Context, id int64, in UpdateOpnameDraftInput) (OpnameDraft, error)
+	DeleteOpnameDraft(ctx context.Context, id int64) error
+	ApplyOpnameDraft(ctx context.Context, id int64, by string) (StockOpname, error)
 
 	// Sales, Split Payments, Receivables & Expenses (Phase 3)
 	ListSales(ctx context.Context, dateFilter string, onlyReceivable bool) ([]Sale, error)
