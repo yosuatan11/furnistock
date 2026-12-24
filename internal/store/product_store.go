@@ -195,7 +195,43 @@ func (s *SQLiteStore) RestoreVariant(ctx context.Context, variantID int64) (Prod
 	if variantID <= 0 {
 		return ProductVariant{}, ErrInvalidInput
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE product_variants SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL`, variantID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var productID int64
+	var rawVals string
+	err = tx.QueryRowContext(ctx, `SELECT product_id, option_values FROM product_variants WHERE id = ? AND deleted_at IS NOT NULL`, variantID).Scan(&productID, &rawVals)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ProductVariant{}, ErrNotFound
+	}
+	if err != nil {
+		return ProductVariant{}, err
+	}
+
+	opts, err := loadProductOptions(ctx, tx, productID)
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	if len(opts) > 0 {
+		if vals := decodeValues(rawVals); len(vals) > 0 {
+			cleaned, err := cleanValues(opts, vals)
+			if err != nil {
+				return ProductVariant{}, err
+			}
+			combos, err := activeCombos(ctx, tx, productID)
+			if err != nil {
+				return ProductVariant{}, err
+			}
+			if _, dup := combos[comboKey(cleaned)]; dup {
+				return ProductVariant{}, invalidf("varian %s sudah ada yang aktif", composeVariantName(cleaned))
+			}
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `UPDATE product_variants SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL`, variantID)
 	if err != nil {
 		return ProductVariant{}, err
 	}
@@ -203,23 +239,32 @@ func (s *SQLiteStore) RestoreVariant(ctx context.Context, variantID int64) (Prod
 	if n == 0 {
 		return ProductVariant{}, ErrNotFound
 	}
+	if err := tx.Commit(); err != nil {
+		return ProductVariant{}, err
+	}
+
 	var out ProductVariant
+	var rawOutVals string
 	err = s.db.QueryRowContext(ctx, `
 		SELECT v.id, v.product_id, p.name, p.category, p.brand, p.unit,
 		       v.code, v.variant_name, v.cost_price, v.default_sell_price,
 		       v.initial_stock,
 		       COALESCE((SELECT SUM(qty) FROM stock_movements m WHERE m.variant_id = v.id AND m.type = 'in'), 0),
 		       COALESCE((SELECT SUM(CASE WHEN m.type = 'out' THEN m.qty WHEN m.type = 'return' THEN -m.qty ELSE 0 END) FROM stock_movements m WHERE m.variant_id = v.id), 0),
-		       v.current_stock, v.created_at
+		       v.current_stock, v.created_at, v.option_values
 		FROM product_variants v
 		JOIN products p ON p.id = v.product_id
 		WHERE v.id = ?`, variantID,
 	).Scan(
 		&out.ID, &out.ProductID, &out.ProductName, &out.Category, &out.Brand, &out.Unit,
 		&out.Code, &out.VariantName, &out.CostPrice, &out.DefaultSellPrice,
-		&out.InitialStock, &out.StockIn, &out.StockOut, &out.CurrentStock, &out.CreatedAt,
+		&out.InitialStock, &out.StockIn, &out.StockOut, &out.CurrentStock, &out.CreatedAt, &rawOutVals,
 	)
-	return out, err
+	if err != nil {
+		return ProductVariant{}, err
+	}
+	out.OptionValues = decodeValues(rawOutVals)
+	return out, nil
 }
 
 func (s *SQLiteStore) ListProducts(ctx context.Context) ([]Product, error) {

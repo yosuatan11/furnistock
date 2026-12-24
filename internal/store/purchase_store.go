@@ -130,7 +130,7 @@ type CreateOpnameInput struct {
 func validDate(d string) (string, error) {
 	d = strings.TrimSpace(d)
 	if d == "" {
-		return time.Now().Format("2006-01-02"), nil
+		return todayWIB(), nil
 	}
 	if _, err := time.Parse("2006-01-02", d); err != nil {
 		return "", fmt.Errorf("%w: tanggal tidak valid", ErrInvalidInput)
@@ -207,7 +207,7 @@ func (s *SQLiteStore) CreatePurchase(ctx context.Context, in CreatePurchaseInput
 		}
 		nextCost := cost
 		if !in.HideCost && it.UnitCost > 0 {
-			if stock+it.Qty > 0 && stock > 0 {
+			if stock > 0 && cost > 0 {
 				nextCost = (int64(stock)*cost + int64(it.Qty)*it.UnitCost) / int64(stock+it.Qty)
 			} else {
 				nextCost = it.UnitCost
@@ -255,6 +255,7 @@ func (s *SQLiteStore) listPurchases(ctx context.Context, where string, args ...a
 	}
 	var list []Purchase
 	idx := map[int64]int{}
+	idArgs := make([]any, 0)
 	for rows.Next() {
 		var p Purchase
 		if err := rows.Scan(&p.ID, &p.PurchaseNo, &p.PurchaseDate, &p.Supplier, &p.SupplierRef, &p.TotalAmount, &p.Notes, &p.CreatedBy, &p.CreatedAt, &p.VoidedAt, &p.VoidReason, &p.VoidedBy); err != nil {
@@ -263,14 +264,17 @@ func (s *SQLiteStore) listPurchases(ctx context.Context, where string, args ...a
 		}
 		p.Items = []PurchaseItem{}
 		idx[p.ID] = len(list)
+		idArgs = append(idArgs, p.ID)
 		list = append(list, p)
 	}
 	rows.Close()
 	if len(list) == 0 {
 		return []Purchase{}, rows.Err()
 	}
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(idArgs)), ",")
 	items, err := s.db.QueryContext(ctx, `SELECT i.id, i.purchase_id, i.variant_id, v.code, p.name || CASE WHEN v.variant_name = '' OR lower(v.variant_name) = 'standard' THEN '' ELSE ' — ' || v.variant_name END, i.qty, i.unit_cost
-		FROM purchase_items i JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id ORDER BY i.id`)
+		FROM purchase_items i JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id
+		WHERE i.purchase_id IN (`+ph+`) ORDER BY i.id`, idArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -288,50 +292,44 @@ func (s *SQLiteStore) listPurchases(ctx context.Context, where string, args ...a
 	return list, items.Err()
 }
 
-func (s *SQLiteStore) CreateStockOpname(ctx context.Context, in CreateOpnameInput) (StockOpname, error) {
+func createStockOpnameTx(ctx context.Context, tx *sql.Tx, in CreateOpnameInput) (int64, error) {
 	date, err := validDate(in.OpnameDate)
 	if err != nil {
-		return StockOpname{}, err
+		return 0, err
 	}
 	if len(in.Items) == 0 {
-		return StockOpname{}, fmt.Errorf("%w: belum ada barang yang dihitung", ErrInvalidInput)
+		return 0, fmt.Errorf("%w: belum ada barang yang dihitung", ErrInvalidInput)
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return StockOpname{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	no, err := nextNumber(ctx, tx, "stock_opnames", "opname_no", "SO", date)
 	if err != nil {
-		return StockOpname{}, err
+		return 0, err
 	}
 	now := time.Now().Format(time.RFC3339)
 	res, err := tx.ExecContext(ctx, `INSERT INTO stock_opnames (opname_no, opname_date, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?)`,
 		no, date, strings.TrimSpace(in.Notes), strings.TrimSpace(in.CreatedBy), now)
 	if err != nil {
-		return StockOpname{}, err
+		return 0, err
 	}
 	oid, _ := res.LastInsertId()
 
 	seen := map[int64]bool{}
 	for _, it := range in.Items {
 		if it.VariantID <= 0 || it.CountedQty < 0 || seen[it.VariantID] {
-			return StockOpname{}, fmt.Errorf("%w: jumlah fisik tidak valid", ErrInvalidInput)
+			return 0, fmt.Errorf("%w: jumlah fisik tidak valid", ErrInvalidInput)
 		}
 		seen[it.VariantID] = true
 		var stock int
 		var cost int64
-		err := tx.QueryRowContext(ctx, `SELECT current_stock, cost_price FROM product_variants WHERE id = ?`, it.VariantID).Scan(&stock, &cost)
+		err := tx.QueryRowContext(ctx, `SELECT current_stock, cost_price FROM product_variants WHERE id = ? AND deleted_at IS NULL`, it.VariantID).Scan(&stock, &cost)
 		if errors.Is(err, sql.ErrNoRows) {
-			return StockOpname{}, ErrNotFound
+			return 0, ErrNotFound
 		}
 		if err != nil {
-			return StockOpname{}, err
+			return 0, err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO stock_opname_items (opname_id, variant_id, system_qty, counted_qty, unit_cost) VALUES (?, ?, ?, ?, ?)`,
 			oid, it.VariantID, stock, it.CountedQty, cost); err != nil {
-			return StockOpname{}, err
+			return 0, err
 		}
 		diff := it.CountedQty - stock
 		if diff == 0 {
@@ -342,12 +340,26 @@ func (s *SQLiteStore) CreateStockOpname(ctx context.Context, in CreateOpnameInpu
 			typ, qty, note = "out", -diff, "Stok opname: fisik kurang"
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE product_variants SET current_stock = ? WHERE id = ?`, it.CountedQty, it.VariantID); err != nil {
-			return StockOpname{}, err
+			return 0, err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO stock_movements (variant_id, type, qty, unit_cost, reference, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			it.VariantID, typ, qty, cost, no, note, strings.TrimSpace(in.CreatedBy), now); err != nil {
-			return StockOpname{}, err
+			return 0, err
 		}
+	}
+	return oid, nil
+}
+
+func (s *SQLiteStore) CreateStockOpname(ctx context.Context, in CreateOpnameInput) (StockOpname, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return StockOpname{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	oid, err := createStockOpnameTx(ctx, tx, in)
+	if err != nil {
+		return StockOpname{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return StockOpname{}, err
@@ -370,6 +382,7 @@ func (s *SQLiteStore) listOpnames(ctx context.Context, where string, args ...any
 	}
 	var list []StockOpname
 	idx := map[int64]int{}
+	idArgs := make([]any, 0)
 	for rows.Next() {
 		var o StockOpname
 		if err := rows.Scan(&o.ID, &o.OpnameNo, &o.OpnameDate, &o.Notes, &o.CreatedBy, &o.CreatedAt); err != nil {
@@ -378,14 +391,17 @@ func (s *SQLiteStore) listOpnames(ctx context.Context, where string, args ...any
 		}
 		o.Items = []StockOpnameItem{}
 		idx[o.ID] = len(list)
+		idArgs = append(idArgs, o.ID)
 		list = append(list, o)
 	}
 	rows.Close()
 	if len(list) == 0 {
 		return []StockOpname{}, rows.Err()
 	}
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(idArgs)), ",")
 	items, err := s.db.QueryContext(ctx, `SELECT i.opname_id, i.variant_id, v.code, p.name || CASE WHEN v.variant_name = '' OR lower(v.variant_name) = 'standard' THEN '' ELSE ' — ' || v.variant_name END, i.system_qty, i.counted_qty, i.unit_cost
-		FROM stock_opname_items i JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id ORDER BY i.id`)
+		FROM stock_opname_items i JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id
+		WHERE i.opname_id IN (`+ph+`) ORDER BY i.id`, idArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -619,31 +635,77 @@ func (s *SQLiteStore) DeleteOpnameDraft(ctx context.Context, id int64) error {
 	return nil
 }
 
-// ApplyOpnameDraft turns a draft into a finished stock opname and removes it.
+// ApplyOpnameDraft turns a draft into a finished stock opname and removes it atomically.
 func (s *SQLiteStore) ApplyOpnameDraft(ctx context.Context, id int64, by string) (StockOpname, error) {
-	d, err := s.getOpnameDraft(ctx, id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return StockOpname{}, err
 	}
+	defer func() { _ = tx.Rollback() }()
+
+	var d OpnameDraft
+	var raw string
+	err = tx.QueryRowContext(ctx, `SELECT id, opname_date, notes, counts, created_by, created_at, updated_by, updated_at FROM stock_opname_drafts WHERE id = ?`, id).
+		Scan(&d.ID, &d.OpnameDate, &d.Notes, &raw, &d.CreatedBy, &d.CreatedAt, &d.UpdatedBy, &d.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return StockOpname{}, ErrNotFound
+	}
+	if err != nil {
+		return StockOpname{}, err
+	}
+	d.Counts = map[int64]int{}
+	_ = json.Unmarshal([]byte(raw), &d.Counts)
+
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM product_variants WHERE deleted_at IS NULL`)
+	if err != nil {
+		return StockOpname{}, err
+	}
+	active := map[int64]bool{}
+	for rows.Next() {
+		var vid int64
+		if err := rows.Scan(&vid); err != nil {
+			rows.Close()
+			return StockOpname{}, err
+		}
+		active[vid] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return StockOpname{}, err
+	}
+
 	in := CreateOpnameInput{OpnameDate: d.OpnameDate, Notes: d.Notes, CreatedBy: by}
 	for vid, q := range d.Counts {
+		if !active[vid] {
+			continue
+		}
 		in.Items = append(in.Items, struct {
 			VariantID  int64 `json:"variant_id"`
 			CountedQty int   `json:"counted_qty"`
 		}{vid, q})
 	}
+	if len(in.Items) == 0 {
+		return StockOpname{}, fmt.Errorf("%w: belum ada barang aktif yang dihitung", ErrInvalidInput)
+	}
 	sort.Slice(in.Items, func(i, j int) bool { return in.Items[i].VariantID < in.Items[j].VariantID })
-	// Delete first, so a second click cannot apply the same draft twice.
-	if err := s.DeleteOpnameDraft(ctx, id); err != nil {
-		return StockOpname{}, err
-	}
-	o, err := s.CreateStockOpname(ctx, in)
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM stock_opname_drafts WHERE id = ?`, id)
 	if err != nil {
-		// Put the draft back so the count is not lost.
-		raw, _ := json.Marshal(d.Counts)
-		_, _ = s.db.ExecContext(ctx, `INSERT INTO stock_opname_drafts (id, opname_date, notes, counts, created_by, created_at, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			d.ID, d.OpnameDate, d.Notes, string(raw), d.CreatedBy, d.CreatedAt, d.UpdatedBy, d.UpdatedAt)
 		return StockOpname{}, err
 	}
-	return o, nil
+	if n, _ := res.RowsAffected(); n == 0 {
+		return StockOpname{}, ErrNotFound
+	}
+	oid, err := createStockOpnameTx(ctx, tx, in)
+	if err != nil {
+		return StockOpname{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return StockOpname{}, err
+	}
+	list, err := s.listOpnames(ctx, "o.id = ?", oid)
+	if err != nil || len(list) == 0 {
+		return StockOpname{}, err
+	}
+	return list[0], nil
 }

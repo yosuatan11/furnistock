@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Eye, EyeOff, Plus, Printer, Search, ShoppingBag, X } from 'lucide-react'
-import { api, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
+import { Copy, Eye, EyeOff, MessageCircle, Plus, Printer, Search, ShoppingBag, X } from 'lucide-react'
+import { api, rp, todayWIB, waUrl, type Product, type ProductVariant, type Sale } from '../api'
 import { EmptyState } from './ui/EmptyState'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
@@ -45,6 +45,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
   const [view, setView] = useState<{ kind: 'list' } | { kind: 'new' } | { kind: 'detail'; sale: Sale }>({ kind: 'list' })
   const [saleDate, setSaleDate] = useState(todayStr)
   const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [dueDate, setDueDate] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([])
   // Payment is two questions: how much is paid now (all, part, none), and how (one method, or several).
   const [payStatus, setPayStatus] = useState<'full' | 'dp' | 'none'>('full')
@@ -188,6 +190,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
       const created = await api.createSale({
         sale_date: saleDate,
         customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim(),
+        due_date: payStatus !== 'full' ? dueDate : '',
         notes: '',
         items: lines.map((l) => ({
           variant_id: l.variant.id,
@@ -207,6 +211,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
       onSaleSaved?.(created)
       setLines([])
       setCustomerName('')
+      setCustomerPhone('')
+      setDueDate('')
       resetPayment()
       setWaSale(created)
       setView({ kind: 'detail', sale: created })
@@ -297,6 +303,17 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
                 <Printer size={15} />
                 {tr('Cetak', 'Print')}
               </button>
+              {waSale.customer_phone && (
+                <a
+                  href={waUrl(waSale.customer_phone, buildWaText(waSale))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#16A34A] hover:bg-[#15803D] text-white text-[13px] font-semibold no-underline"
+                >
+                  <MessageCircle size={15} />
+                  {tr('Kirim via WA', 'Send via WA')}
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -455,6 +472,20 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
               </span>
               <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={tr('mis. Ibu Rina', 'e.g. Mrs Rina')} className={inputCls} />
             </label>
+            <label className={lbl}>
+              <span>
+                {tr('No. WhatsApp Pembeli', 'Customer WhatsApp')} <span className="font-normal text-[#8A96A3]">{tr('(opsional)', '(optional)')}</span>
+              </span>
+              <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="08xxxxxxxxxx" className={`${inputCls} tabular`} />
+            </label>
+            {payStatus !== 'full' && (
+              <div className={lbl}>
+                <span>
+                  {tr('Jatuh Tempo Piutang', 'Due date')} <span className="font-normal text-[#8A96A3]">{tr('(opsional)', '(optional)')}</span>
+                </span>
+                <DatePicker value={dueDate} onChange={setDueDate} lang={lang} ariaLabel={tr('Jatuh Tempo Piutang', 'Due date')} />
+              </div>
+            )}
           </div>
 
           {/* Items */}

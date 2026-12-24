@@ -82,11 +82,6 @@ func (h *Handler) createStockOpname(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	if currentUser(r).Role != "owner" {
-		for j := range o.Items {
-			o.Items[j].UnitCost = 0
-		}
-	}
 	writeJSON(w, http.StatusCreated, o)
 }
 
@@ -108,9 +103,6 @@ func (h *Handler) voidPurchase(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, err)
 		return
-	}
-	if currentUser(r).Role != "owner" {
-		maskPurchaseCosts(&p)
 	}
 	writeJSON(w, http.StatusOK, p)
 }
@@ -193,11 +185,6 @@ func (h *Handler) applyOpnameDraft(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeErr(w, err)
 		return
-	}
-	if currentUser(r).Role != "owner" {
-		for j := range o.Items {
-			o.Items[j].UnitCost = 0
-		}
 	}
 	writeJSON(w, http.StatusCreated, o)
 }

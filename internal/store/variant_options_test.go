@@ -134,3 +134,50 @@ func TestVariantOptions(t *testing.T) {
 		t.Fatalf("expected collision without From/Assign, got %v", err)
 	}
 }
+
+func TestRestoreVariantOptionCollision(t *testing.T) {
+	st, err := NewSQLiteStore(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+
+	p, err := st.CreateProduct(ctx, CreateProductInput{
+		Name: "Dipan Opsi", Category: "Dipan", Unit: "Unit",
+		Options: []ProductOption{{Name: "Ukuran", Values: []string{"160×200", "180×200"}}},
+		Variants: []CreateVariantInput{
+			{Code: "DPN-160A", OptionValues: []string{"160×200"}, DefaultSellPrice: 1000000, InitialStock: 1},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateProduct: %v", err)
+	}
+	oldID := p.Variants[0].ID
+
+	// Archive 160x200, create replacement 160x200, then restoring old must fail.
+	if err := st.DeleteVariant(ctx, oldID); err != nil {
+		t.Fatalf("DeleteVariant: %v", err)
+	}
+	rep, err := st.CreateVariant(ctx, CreateVariantInput{
+		ProductID: p.ID, Code: "DPN-160B", OptionValues: []string{"160×200"}, DefaultSellPrice: 1100000, InitialStock: 1,
+	})
+	if err != nil {
+		t.Fatalf("CreateVariant replacement: %v", err)
+	}
+	if _, err := st.RestoreVariant(ctx, oldID); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("RestoreVariant with active collision = %v, want ErrInvalidInput", err)
+	}
+
+	// After archiving the replacement, restoring the original succeeds and preserves option values.
+	if err := st.DeleteVariant(ctx, rep.ID); err != nil {
+		t.Fatalf("DeleteVariant replacement: %v", err)
+	}
+	restored, err := st.RestoreVariant(ctx, oldID)
+	if err != nil {
+		t.Fatalf("RestoreVariant without collision: %v", err)
+	}
+	if len(restored.OptionValues) != 1 || restored.OptionValues[0] != "160×200" {
+		t.Fatalf("restored OptionValues = %+v, want [160×200]", restored.OptionValues)
+	}
+}

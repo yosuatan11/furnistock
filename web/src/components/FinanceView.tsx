@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
-import { BadgeCheck, Check, ChevronRight, Pencil, Plus, Tags, Trash2, Wallet, X } from 'lucide-react'
-import { api, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
+import React, { useEffect, useMemo, useState } from 'react'
+import { BadgeCheck, Check, ChevronRight, MessageCircle, Pencil, Plus, Tags, Trash2, Wallet, X } from 'lucide-react'
+import { api, daysPast, rp, todayWIB, waUrl, type Expense, type ExpenseCategory, type Sale } from '../api'
 import { MobileFab } from './ui/MobileFab'
 import { Tabs } from './ui/Tabs'
 import { EmptyState } from './ui/EmptyState'
@@ -72,6 +72,46 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   }, [expenseCategories, expCat])
 
   const totalPiutang = receivables.reduce((s, r) => s + r.remaining, 0)
+
+  const sortedReceivables = useMemo(() => {
+    const overdueDays = (r: Sale) => (r.due_date ? daysPast(r.due_date) : -9999 + daysPast(r.sale_date))
+    return [...receivables].sort((a, b) => overdueDays(b) - overdueDays(a))
+  }, [receivables])
+
+  const overdueBadge = (r: Sale) => {
+    if (r.due_date) {
+      const d = daysPast(r.due_date)
+      if (d > 0)
+        return (
+          <span className="inline-block px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#DC2626] text-white tabular">
+            {lang === 'id' ? `Lewat ${d} hari` : `${d}d overdue`}
+          </span>
+        )
+      if (d === 0)
+        return (
+          <span className="inline-block px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-[#F59E0B] text-white">
+            {lang === 'id' ? 'Jatuh tempo hari ini' : 'Due today'}
+          </span>
+        )
+      return (
+        <span className="text-[11px] text-[#556270] tabular">
+          {lang === 'id' ? `Jatuh tempo ${r.due_date}` : `Due ${r.due_date}`}
+        </span>
+      )
+    }
+    const age = daysPast(r.sale_date)
+    return age > 0 ? (
+      <span className="text-[11px] text-[#556270] tabular">
+        {lang === 'id' ? `Umur piutang ${age} hari` : `Age ${age}d`}
+      </span>
+    ) : null
+  }
+
+  const waReminder = (r: Sale) =>
+    waUrl(
+      r.customer_phone,
+      `Halo ${r.customer_name || 'Bapak/Ibu'}, kami dari FurniStock mengingatkan sisa piutang nota ${r.invoice_no} sebesar ${rp(r.remaining)}${r.due_date ? ` dengan jatuh tempo ${r.due_date}` : ''}. Mohon konfirmasinya, terima kasih.`,
+    )
 
   const openSettle = (s: Sale) => setSettleTarget(s)
 
@@ -189,17 +229,30 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {receivables.map((r) => (
+                  {sortedReceivables.map((r) => (
                     <tr key={r.id} className={rowHoverCls}>
                       <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(r.sale_date)}</td>
                       <td className="py-3 px-3">
                         <div className="font-medium text-[#16202A]">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</div>
                         <div className="text-[11.5px] text-[#556270] font-mono">{r.invoice_no}</div>
+                        {overdueBadge(r) && <div className="mt-0.5">{overdueBadge(r)}</div>}
                       </td>
                       <td className="py-3 px-3 text-right tabular text-[#414D5A]">{rp(r.total_amount)}</td>
                       <td className="py-3 px-3 text-right tabular text-[#414D5A] max-lg:hidden">{rp(r.paid_amount)}</td>
                       <td className="py-3 px-3 text-right tabular font-semibold text-[#B45309]">{rp(r.remaining)}</td>
                       <RowActions>
+                        {r.customer_phone && (
+                          <a
+                            href={waReminder(r)}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={lang === 'id' ? 'Ingatkan via WA' : 'Remind via WA'}
+                            title={lang === 'id' ? 'Ingatkan via WA' : 'Remind via WA'}
+                            className="w-8 h-8 rounded-lg grid place-items-center bg-[#ECFDF3] text-[#15803D] hover:bg-[#DCFCE7] no-underline"
+                          >
+                            <MessageCircle size={15} />
+                          </a>
+                        )}
                         <IconButton label={lang === 'id' ? 'Catat pembayaran' : 'Record payment'} onClick={() => openSettle(r)}>
                           <Wallet size={15} />
                         </IconButton>
@@ -209,17 +262,30 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                 </tbody>
               </table>
               <ul className="md:hidden list-none m-0 p-0">
-                {receivables.map((r) => (
-                  <li key={r.id} className="border-b border-[#EEF1F4] last:border-b-0">
-                    <button type="button" onClick={() => openSettle(r)} className={mobileRowCls}>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[13.5px] font-medium text-[#16202A] truncate">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</span>
-                      <span className="block text-[11.5px] text-[#556270]">
-                        {fmtDate(r.sale_date)} · {lang === 'id' ? 'sisa' : 'due'} <span className="font-semibold text-[#B45309] tabular">{rp(r.remaining)}</span>
+                {sortedReceivables.map((r) => (
+                  <li key={r.id} className="border-b border-[#EEF1F4] last:border-b-0 flex items-center">
+                    <button type="button" onClick={() => openSettle(r)} className={`${mobileRowCls} flex-1 min-w-0`}>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[13.5px] font-medium text-[#16202A] truncate">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</span>
+                        <span className="block text-[11.5px] text-[#556270]">
+                          {fmtDate(r.sale_date)} · {lang === 'id' ? 'sisa' : 'due'} <span className="font-semibold text-[#B45309] tabular">{rp(r.remaining)}</span>
+                        </span>
+                        {overdueBadge(r) && <span className="block mt-0.5">{overdueBadge(r)}</span>}
                       </span>
-                    </span>
-                    <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
+                      <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
                     </button>
+                    {r.customer_phone && (
+                      <a
+                        href={waReminder(r)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={lang === 'id' ? 'Ingatkan via WA' : 'Remind via WA'}
+                        className="mr-3 shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#16A34A] text-white text-[12px] font-semibold no-underline"
+                      >
+                        <MessageCircle size={14} />
+                        WA
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

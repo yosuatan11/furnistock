@@ -438,24 +438,24 @@ func (s *SQLiteStore) GetDashboardData(ctx context.Context, date, month string, 
 	}
 	soldRows.Close()
 
-	// Stock received: purchases only ("in"); opening stock is not a purchase.
+	// Stock received: non-void purchases counted by purchase date, so voided
+	// purchases, opname adjustments, and backdated dates are accurate.
 	stockTrendRows, err := s.db.QueryContext(ctx, `
-		SELECT substr(created_at, 1, 7) AS ym, type, COALESCE(SUM(qty), 0)
-		FROM stock_movements
-		WHERE created_at >= ? AND type = 'in'
-		GROUP BY ym, type`, minMonth,
+		SELECT substr(p.purchase_date, 1, 7) AS ym, COALESCE(SUM(pi.qty), 0)
+		FROM purchase_items pi
+		JOIN purchases p ON p.id = pi.purchase_id
+		WHERE p.purchase_date >= ? AND (p.voided_at IS NULL OR p.voided_at = '')
+		GROUP BY ym`, minMonth,
 	)
 	if err != nil {
 		return DashboardData{}, err
 	}
 	for stockTrendRows.Next() {
-		var ym, mType string
+		var ym string
 		var qty int
-		if err := stockTrendRows.Scan(&ym, &mType, &qty); err == nil {
+		if err := stockTrendRows.Scan(&ym, &qty); err == nil {
 			if pt, ok := trendMap[ym]; ok {
-				if mType == "in" {
-					pt.StockInQty += qty
-				}
+				pt.StockInQty = qty
 			}
 		}
 	}
