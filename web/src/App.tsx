@@ -712,7 +712,19 @@ export default function App() {
               />
             )}
 
-            {tab === 'users' && isOwner && <StaffView staff={staff} currentUserId={user.id} lang={lang} onChanged={setStaff} onDelete={setDelStaffTarget} onToast={showToast} />}
+            {tab === 'users' && isOwner && <StaffView
+                staff={staff}
+                currentUserId={user.id}
+                lang={lang}
+                onChanged={(list) => {
+                  setStaff(list)
+                  const me = list.find((u) => u.id === user.id)
+                  if (me) setUser(me)
+                }}
+                onDelete={setDelStaffTarget}
+                onChangeOwnPassword={openPwDialog}
+                onToast={showToast}
+              />}
 
             {tab === 'reports' && <ReportsView isOwner={isOwner} lang={lang} onToast={showToast} />}
           </main>

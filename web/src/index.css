@@ -102,12 +102,13 @@ input[type='number'] {
   }
 }
 
-/* Phones: iOS Safari zooms into any field with text under 16px on focus.
-   Keep fields at 16px there so the page stays put while typing. */
+/* Phones: fields read one step larger than the 13px desktop text so typing stays comfortable.
+   iOS Safari would zoom into any field under 16px on focus; index.html sets maximum-scale=1,
+   which stops that focus zoom while iOS still allows pinch zoom. */
 @media (max-width: 767px) {
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: 14px !important;
   }
 }

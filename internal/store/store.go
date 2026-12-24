@@ -15,6 +15,7 @@ var (
 	ErrDuplicateUser     = errors.New("username sudah digunakan")
 	ErrCategoryInUse     = errors.New("kategori masih dipakai oleh barang")
 	ErrVariantInUse      = errors.New("barang tidak bisa dihapus karena masih ada stok atau sudah ada riwayat penjualan")
+	ErrLastOwner         = errors.New("harus ada minimal satu owner")
 )
 
 type User struct {
@@ -27,6 +28,13 @@ type User struct {
 
 type CreateUserInput struct {
 	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+	Password    string `json:"password"`
+}
+
+// UpdateUserInput edits an account. Password is optional: empty keeps the current one.
+type UpdateUserInput struct {
 	DisplayName string `json:"display_name"`
 	Role        string `json:"role"`
 	Password    string `json:"password"`
@@ -368,6 +376,7 @@ type Store interface {
 	ChangePassword(ctx context.Context, userID int64, oldPassword, newPassword string) error
 	ListUsers(ctx context.Context) ([]User, error)
 	CreateUser(ctx context.Context, in CreateUserInput) (User, error)
+	UpdateUser(ctx context.Context, userID int64, in UpdateUserInput) (User, error)
 	DeleteUser(ctx context.Context, userID int64) error
 
 	// Products, Categories, Variants & Stock (Phase 2)

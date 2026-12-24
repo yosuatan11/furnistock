@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Copy, Eye, EyeOff, Plus, Printer, Search, ShoppingBag, X } from 'lucide-react'
+import { Copy, Eye, EyeOff, Plus, Printer, Search, ShoppingBag, X } from 'lucide-react'
 import { api, rp, todayWIB, type Product, type ProductVariant, type Sale } from '../api'
 import { EmptyState } from './ui/EmptyState'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 import { DatePicker } from './DatePicker'
 import { SaleDetail, SaleList } from './SaleList'
-import { Modal, MoneyInput, QtyInput, btnPrimary, btnSecondary, inputCls } from './ui/Modal'
+import { SettleModal } from './SettleModal'
+import { Modal, MoneyInput, QtyInput, btnPrimary, btnSecondary, inputCls, stickyBarCls } from './ui/Modal'
 import { Select } from './ui/Select'
+import { BackLink, pageTitleCls } from './ui/primitives'
 
 interface SalesViewProps {
   products: Product[]
@@ -31,6 +33,10 @@ interface DraftPayment {
   amount: number
 }
 
+const PAY_METHOD: Record<string, string> = { cash: 'Tunai', transfer: 'Transfer', qris: 'QRIS' }
+const payLabel = (m: string) => PAY_METHOD[m] ?? m
+/** Receipt date: 2026-12-24 → 24 Des 2026 (Indonesian, as printed for customers). */
+const noteDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 const todayStr = todayWIB
 
 export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, lang, onSaleSaved, onRefresh, onToast }) => {
@@ -62,6 +68,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
   const [waSale, setWaSale] = useState<Sale | null>(null)
   const [voidTarget, setVoidTarget] = useState<Sale | null>(null)
   const [voidLoading, setVoidLoading] = useState(false)
+  const [voidReason, setVoidReason] = useState('')
+  const [settleTarget, setSettleTarget] = useState<Sale | null>(null)
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -212,14 +220,16 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
   }
 
   const handleVoid = (sale: Sale) => {
+    setVoidReason('')
     setVoidTarget(sale)
   }
 
   const confirmVoid = async () => {
     if (!voidTarget) return
+    if (!voidReason.trim()) return onToast(lang === 'id' ? 'Isi alasan retur dulu' : 'Enter a reason first')
     setVoidLoading(true)
     try {
-      const voided = await api.voidSale(voidTarget.id, 'Retur dari Penjualan Harian')
+      const voided = await api.voidSale(voidTarget.id, voidReason.trim())
       onSaleSaved?.(voided)
       setView((v) => (v.kind === 'detail' && v.sale.id === voided.id ? { kind: 'detail', sale: voided } : v))
       onToast(`Nota ${voidTarget.invoice_no} dibatalkan, stok kembali`)
@@ -242,7 +252,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
       })
       .join('\n')
     const payLines =
-      paymentsList.length > 0 ? paymentsList.map((p) => `• ${p.method.toUpperCase()} (${p.payment_date}): ${rp(p.amount)}`).join('\n') : '• Belum ada pembayaran (Kredit)'
+      paymentsList.length > 0 ? paymentsList.map((p) => `• ${payLabel(p.method)}${p.payment_type === 'dp' ? ' (DP)' : ''}, ${noteDate(p.payment_date)}: ${rp(p.amount)}`).join('\n') : '• Belum ada pembayaran (Kredit)'
     const statusLine =
       s.status === 'void'
         ? 'Status: *RETUR / BATAL*'
@@ -254,7 +264,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
       '*NOTA PENJUALAN — FURNISTOCK*',
       '--------------------------------',
       `No. Nota : ${s.invoice_no}`,
-      `Tanggal  : ${s.sale_date}`,
+      `Tanggal  : ${noteDate(s.sale_date)}`,
       `Pelanggan: ${s.customer_name || 'Pelanggan Umum'}`,
       '--------------------------------',
       itemLines,
@@ -313,7 +323,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
                 </div>
                 <div className="text-right">
                   <div className="font-bold tabular text-[12px]">{waSale.invoice_no}</div>
-                  <div className="text-xs text-[#556270] tabular">{waSale.sale_date}</div>
+                  <div className="text-xs text-[#556270] tabular">{noteDate(waSale.sale_date)}</div>
                 </div>
               </div>
 
@@ -350,7 +360,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
                     {(waSale.payments ?? []).map((p) => (
                       <div key={p.id} className="flex justify-between">
                         <span>
-                          Bayar {p.method.toUpperCase()} ({p.payment_date})
+                          Bayar {payLabel(p.method)}{p.payment_type === 'dp' ? ' · DP' : ''} · {noteDate(p.payment_date)}
                         </span>
                         <span className="tabular font-medium">{rp(p.amount)}</span>
                       </div>
@@ -378,12 +388,35 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
 
       <ConfirmModal
         open={Boolean(voidTarget)}
-        title="Retur / Batalkan Nota?"
+        title="Retur / batalkan nota?"
         message={voidTarget ? `Nota ${voidTarget.invoice_no} (${voidTarget.customer_name || 'Pelanggan Umum'}) akan dibatalkan dan stok barang dikembalikan.` : ''}
-        confirmLabel="Ya, Retur Nota"
+        confirmLabel="Ya, retur nota"
         loading={voidLoading}
         onConfirm={() => void confirmVoid()}
         onCancel={() => setVoidTarget(null)}
+        extra={
+          <input
+            autoFocus
+            value={voidReason}
+            onChange={(e) => setVoidReason(e.target.value)}
+            placeholder={lang === 'id' ? 'Alasan, mis. barang cacat dikembalikan' : 'Reason, e.g. returned damaged'}
+            aria-label={lang === 'id' ? 'Alasan retur' : 'Return reason'}
+            className={`${inputCls} mt-3`}
+          />
+        }
+      />
+
+      <SettleModal
+        sale={settleTarget}
+        lang={lang}
+        onClose={() => setSettleTarget(null)}
+        onSaved={(settled) => {
+          onSaleSaved?.(settled)
+          setView((v) => (v.kind === 'detail' && v.sale.id === settled.id ? { kind: 'detail', sale: settled } : v))
+          onToast(lang === 'id' ? `Pembayaran ${settled.invoice_no} dicatat` : `Payment for ${settled.invoice_no} recorded`)
+          setSettleTarget(null)
+          void onRefresh()
+        }}
       />
     </>
   )
@@ -394,16 +427,9 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
   if (view.kind === 'new')
     return (
       <div>
-        <button
-          type="button"
-          onClick={() => setView({ kind: 'list' })}
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#556270] hover:text-[#16202A] cursor-pointer mb-3"
-        >
-          <ArrowLeft size={15} />
-          {lang === 'id' ? 'Penjualan' : 'Sales'}
-        </button>
+        <BackLink onClick={() => setView({ kind: 'list' })}>{lang === 'id' ? 'Penjualan' : 'Sales'}</BackLink>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{lang === 'id' ? 'Tambah penjualan' : 'New sale'}</h1>
+          <h1 className={pageTitleCls}>{lang === 'id' ? 'Tambah penjualan' : 'New sale'}</h1>
           {isOwner && (
             <button
               type="button"
@@ -447,7 +473,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
                   setPickProduct(null)
                 }}
                 placeholder={lang === 'id' ? 'Cari barang untuk ditambahkan' : 'Search an item to add'}
-                className="w-full h-10 pl-9 pr-3 border border-[#C5CED8] rounded-[10px] bg-white text-[13px] focus:outline-none focus:border-[#1769AA] focus:ring-4 focus:ring-[#1769AA]/12"
+                className="w-full h-10 max-md:h-11 pl-9 pr-3 border border-[#C5CED8] rounded-[10px] bg-white text-[13px] focus:outline-none focus:border-[#1769AA] focus:ring-4 focus:ring-[#1769AA]/12"
               />
               {pickerOpen && (
                 <div className="absolute left-0 right-0 mt-1 bg-white border border-[#C5CED8] rounded-xl shadow-lg z-30 max-h-80 overflow-y-auto">
@@ -642,11 +668,11 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
                   <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={tr('Status bayar', 'Payment status')}>
                     {(
                       [
-                        ['full', tr('Lunas', 'In full'), tr('Bayar semua', 'Pays everything')],
-                        ['dp', tr('DP / sebagian', 'Deposit'), tr('Sisanya jadi piutang', 'Rest becomes due')],
-                        ['none', tr('Belum bayar', 'Not yet'), tr('Semua jadi piutang', 'All becomes due')],
+                        ['full', tr('Lunas', 'In full'), tr('Lunas', 'In full'), tr('Bayar semua', 'Pays everything')],
+                        ['dp', tr('DP / sebagian', 'Deposit'), tr('DP', 'Deposit'), tr('Sisanya jadi piutang', 'Rest becomes due')],
+                        ['none', tr('Belum bayar', 'Not yet'), tr('Belum bayar', 'Not yet'), tr('Semua jadi piutang', 'All becomes due')],
                       ] as const
-                    ).map(([key, label, hint]) => {
+                    ).map(([key, label, short, hint]) => {
                       const on = !splitRows && payStatus === key
                       return (
                         <button
@@ -659,11 +685,15 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
                             setPayStatus(key)
                             if (key === 'dp' && dpAmount === 0) setDpAmount(Math.round((totals.totalSell * 0.3) / 1000) * 1000)
                           }}
-                          className={`text-left px-3 py-2.5 rounded-xl border cursor-pointer transition-colors ${
+                          aria-label={label}
+                          className={`text-left px-2.5 sm:px-3 py-2.5 rounded-xl border cursor-pointer transition-colors ${
                             on ? 'border-[#1769AA] bg-[#E3EFF8] ring-1 ring-[#1769AA]' : 'border-[#D5DCE3] bg-white hover:border-[#A4AFBB]'
                           }`}
                         >
-                          <span className={`block text-[13px] font-semibold ${on ? 'text-[#0F4C7D]' : 'text-[#16202A]'}`}>{label}</span>
+                          <span className={`block text-[13px] font-semibold whitespace-nowrap ${on ? 'text-[#0F4C7D]' : 'text-[#16202A]'}`}>
+                            <span className="sm:hidden">{short}</span>
+                            <span className="max-sm:hidden">{label}</span>
+                          </span>
                           <span className="block text-[11.5px] text-[#556270] mt-0.5">{hint}</span>
                         </button>
                       )
@@ -839,7 +869,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
           </div>
 
           {/* Footer */}
-          <div className="sticky bottom-[80px] md:bottom-0 z-10 max-md:shadow-[0_-8px_20px_-12px_rgba(22,32,42,0.25)] px-4 md:px-5 py-3 bg-white border-t border-[#E3E8EE] rounded-b-2xl flex items-center gap-3">
+          <div className={stickyBarCls}>
             <div className="flex-1 min-w-0" aria-live="polite">
               {error ? (
                 <span className="text-[12.5px] font-medium text-[#B91C1C]">{error}</span>
@@ -872,7 +902,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
     const s = sales.find((x) => x.id === view.sale.id) ?? view.sale
     return (
       <div>
-        <SaleDetail sale={s} isOwner={isOwner} lang={lang} onBack={() => setView({ kind: 'list' })} onShare={() => setWaSale(s)} onVoid={() => handleVoid(s)} />
+        <SaleDetail sale={s} isOwner={isOwner} lang={lang} onBack={() => setView({ kind: 'list' })} onShare={() => setWaSale(s)} onVoid={() => handleVoid(s)} onSettle={() => setSettleTarget(s)} />
         {modals}
       </div>
     )
@@ -880,7 +910,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ products, sales, isOwner, 
 
   return (
     <div>
-      <SaleList sales={sales} isOwner={isOwner} lang={lang} onNew={() => setView({ kind: 'new' })} onOpen={(sale) => setView({ kind: 'detail', sale })} />
+      <SaleList sales={sales} isOwner={isOwner} lang={lang} onNew={() => setView({ kind: 'new' })} onOpen={(sale) => setView({ kind: 'detail', sale })} onShare={setWaSale} onVoid={handleVoid} onSettle={setSettleTarget} />
       {modals}
     </div>
   )

@@ -8,7 +8,7 @@ interface ModalProps {
   subtitle?: React.ReactNode
   children: React.ReactNode
   footer?: React.ReactNode
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   closeLabel?: string
   /** Stack above another open modal (e.g. a confirm dialog). */
   elevated?: boolean
@@ -19,7 +19,7 @@ interface ModalProps {
 /** Open modals, newest last: Esc only closes the top one. */
 const modalStack: symbol[] = []
 
-const widths = { sm: 'sm:max-w-[400px]', md: 'sm:max-w-[480px]', lg: 'sm:max-w-[640px]' }
+const widths = { sm: 'sm:max-w-[400px]', md: 'sm:max-w-[480px]', lg: 'sm:max-w-[640px]', xl: 'sm:max-w-[760px]' }
 
 /**
  * Shared dialog shell: Esc and backdrop close it, focus moves to the first field,
@@ -193,3 +193,10 @@ export const QtyInput: React.FC<QtyInputProps> = ({ id, value, onChange, min = 0
     {suffix && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12.5px] text-[#556270] pointer-events-none">{suffix}</span>}
   </div>
 )
+
+/**
+ * Save bar pinned to the bottom of a long form (new sale, purchase, stock count).
+ * On phones it sits just above the floating nav; the strip below it hides the form scrolling behind the nav.
+ */
+export const stickyBarCls =
+  "sticky bottom-[80px] md:bottom-0 z-10 max-md:shadow-[0_-8px_20px_-12px_rgba(22,32,42,0.25)] px-4 md:px-5 py-3 bg-white border-t border-[#E3E8EE] rounded-b-2xl flex items-center gap-3 max-md:before:content-[''] max-md:before:absolute max-md:before:-left-[17px] max-md:before:-right-[17px] max-md:before:top-full max-md:before:h-[80px] max-md:before:bg-[#F3F5F7]"

@@ -27,7 +27,7 @@ export function Tabs<K extends string>({
 }) {
   return (
     <div className="flex items-end justify-between gap-2 px-4 pt-2 border-b border-[#E3E8EE]">
-      <div role="tablist" aria-label={label} className="flex items-end gap-1 min-w-0 overflow-x-auto">
+      <div role="tablist" aria-label={label} className="flex items-end gap-1 min-w-0 -mb-px overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map(({ key, label: text, count }) => {
           const on = value === key
           return (
@@ -49,7 +49,7 @@ export function Tabs<K extends string>({
                   {count}
                 </span>
               )}
-              {on && <span aria-hidden="true" className="absolute left-2 right-2 -bottom-px h-[2px] rounded-full bg-[#1769AA]" />}
+              {on && <span aria-hidden="true" className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[#1769AA]" />}
             </button>
           )
         })}

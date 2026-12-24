@@ -160,6 +160,65 @@ func (s *SQLiteStore) CreateUser(ctx context.Context, in CreateUserInput) (User,
 	}, nil
 }
 
+// UpdateUser changes name and role, and sets a new password when one is given.
+// A new password signs that account out everywhere. The last owner cannot be turned into staff.
+func (s *SQLiteStore) UpdateUser(ctx context.Context, userID int64, in UpdateUserInput) (User, error) {
+	dname := strings.TrimSpace(in.DisplayName)
+	role := strings.TrimSpace(in.Role)
+	if role != "owner" {
+		role = "staff"
+	}
+	if dname == "" || (in.Password != "" && len(in.Password) < 6) {
+		return User{}, ErrInvalidInput
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return User{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var u User
+	err = tx.QueryRowContext(ctx, `SELECT id, username, display_name, role, created_at FROM users WHERE id = ?`, userID).
+		Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &u.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, ErrNotFound
+	}
+	if err != nil {
+		return User{}, err
+	}
+	if u.Role == "owner" && role != "owner" {
+		var owners int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE role = 'owner'`).Scan(&owners); err != nil {
+			return User{}, err
+		}
+		if owners <= 1 {
+			return User{}, ErrLastOwner
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET display_name = ?, role = ? WHERE id = ?`, dname, role, userID); err != nil {
+		return User{}, err
+	}
+	if in.Password != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+		if err != nil {
+			return User{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), userID); err != nil {
+			return User{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID); err != nil {
+			return User{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return User{}, err
+	}
+	u.DisplayName, u.Role = dname, role
+	return u, nil
+}
+
 func (s *SQLiteStore) DeleteUser(ctx context.Context, userID int64) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, userID)
 	if err != nil {

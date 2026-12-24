@@ -31,11 +31,15 @@ const guessName = (names: string[]) => {
 const natural = (a: string, b: string) => a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 const valueCode = (v: string) => /^\d+/.exec(v.trim())?.[0] ?? abbr(v, 3)
-const sharedStem = (codes: string[]) => {
+/** Most common code stem once the per-variant tail is dropped: one segment per option (SPR-KUA-180-FS → SPR-KUA). */
+const sharedStem = (codes: string[], tail = 1) => {
   const counts = new Map<string, number>()
   for (const c of codes) {
     const parts = c.toUpperCase().split('-')
-    if (parts.length >= 2) counts.set(parts.slice(0, -1).join('-'), (counts.get(parts.slice(0, -1).join('-')) ?? 0) + 1)
+    if (parts.length > tail) {
+      const stem = parts.slice(0, -tail).join('-')
+      counts.set(stem, (counts.get(stem) ?? 0) + 1)
+    }
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
 }
@@ -87,7 +91,7 @@ const Inner: React.FC<Props> = ({ product, allCodes, isOwner, lang, onClose, onS
   }, [product, vals, withOptions])
 
   const autoCode = useMemo(() => {
-    const stem = product.variants.length > 1 ? sharedStem(product.variants.map((v) => v.code)) : ''
+    const stem = product.variants.length > 1 ? sharedStem(product.variants.map((v) => v.code), Math.max(1, opts.length)) : ''
     const base = [stem || [abbr(product.category), abbr(product.name)].filter(Boolean).join('-'), ...vals.filter((v) => v.trim()).map(valueCode)].filter(Boolean).join('-')
     let c = base
     for (let i = 2; allCodes.has(c); i++) c = `${base}-${i}`

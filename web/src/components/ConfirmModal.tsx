@@ -14,7 +14,7 @@ interface ConfirmModalProps {
   extra?: React.ReactNode
 }
 
-export const ConfirmModal: React.FC<ConfirmModalProps> = ({ open, title, message, confirmLabel = 'Ya, Lanjutkan', danger = true, loading = false, onConfirm, onCancel, extra }) => (
+export const ConfirmModal: React.FC<ConfirmModalProps> = ({ open, title, message, confirmLabel = 'Ya, lanjutkan', danger = true, loading = false, onConfirm, onCancel, extra }) => (
   <Modal
     open={open}
     onClose={() => {

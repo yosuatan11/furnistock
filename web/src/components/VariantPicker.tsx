@@ -73,7 +73,7 @@ export const VariantPicker: React.FC<Props> = ({ products, onPick, picked, place
         role="combobox"
         aria-expanded={open}
         aria-controls="variant-picker-list"
-        className="w-full h-10 pl-9 pr-3 border border-[#C5CED8] rounded-[10px] bg-white text-[13px] focus:outline-none focus:border-[#1769AA] focus:ring-4 focus:ring-[#1769AA]/12"
+        className="w-full h-10 max-md:h-11 pl-9 pr-3 border border-[#C5CED8] rounded-[10px] bg-white text-[13px] focus:outline-none focus:border-[#1769AA] focus:ring-4 focus:ring-[#1769AA]/12"
       />
       {open && (
         <ul

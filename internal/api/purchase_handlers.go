@@ -67,6 +67,10 @@ func (h *Handler) listStockOpnames(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createStockOpname(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya owner yang dapat menerapkan hasil stok opname"})
+		return
+	}
 	var in store.CreateOpnameInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
@@ -87,6 +91,10 @@ func (h *Handler) createStockOpname(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) voidPurchase(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya owner yang dapat membatalkan pembelian"})
+		return
+	}
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id pembelian tidak valid"})
@@ -173,6 +181,10 @@ func (h *Handler) deleteOpnameDraft(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) applyOpnameDraft(w http.ResponseWriter, r *http.Request) {
+	if currentUser(r).Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya owner yang dapat menerapkan hasil stok opname"})
+		return
+	}
 	id, ok := draftID(w, r)
 	if !ok {
 		return

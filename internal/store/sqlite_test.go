@@ -521,3 +521,50 @@ func TestCostPriceProtectedFromStaffWrites(t *testing.T) {
 		t.Fatalf("zero-cost stock in: cost=%d stock=%d, want 1000000 and 4", v.CostPrice, v.CurrentStock)
 	}
 }
+
+func TestUpdateUser(t *testing.T) {
+	st, err := NewSQLiteStore(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("NewSQLiteStore: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+
+	staff, err := st.CreateUser(ctx, CreateUserInput{Username: "budi", DisplayName: "Budi", Role: "staff", Password: "rahasia1"})
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	_, token, err := st.Authenticate(ctx, "budi", "rahasia1", time.Hour)
+	if err != nil {
+		t.Fatalf("Authenticate: %v", err)
+	}
+
+	u, err := st.UpdateUser(ctx, staff.ID, UpdateUserInput{DisplayName: " Budi S ", Role: "staff", Password: "baru1234"})
+	if err != nil {
+		t.Fatalf("UpdateUser: %v", err)
+	}
+	if u.DisplayName != "Budi S" || u.Role != "staff" {
+		t.Fatalf("unexpected user %+v", u)
+	}
+	if _, err := st.GetSessionUser(ctx, token); err == nil {
+		t.Fatalf("old session should end after a password reset")
+	}
+	if _, _, err := st.Authenticate(ctx, "budi", "baru1234", time.Hour); err != nil {
+		t.Fatalf("new password should work: %v", err)
+	}
+
+	if _, err := st.UpdateUser(ctx, staff.ID, UpdateUserInput{DisplayName: "Budi", Role: "staff", Password: "123"}); err != ErrInvalidInput {
+		t.Fatalf("short password: got %v", err)
+	}
+
+	users, _ := st.ListUsers(ctx)
+	var owner User
+	for _, x := range users {
+		if x.Role == "owner" {
+			owner = x
+		}
+	}
+	if _, err := st.UpdateUser(ctx, owner.ID, UpdateUserInput{DisplayName: owner.DisplayName, Role: "staff"}); err != ErrLastOwner {
+		t.Fatalf("demoting the last owner: got %v", err)
+	}
+}

@@ -1,26 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Ban, ChevronRight, Plus, ReceiptText, Search, SearchX, Send } from 'lucide-react'
+import { Ban, ChevronRight, Eye, Plus, ReceiptText, Search, SearchX, Send, Wallet } from 'lucide-react'
 import { api, rp, todayWIB, type Sale } from '../api'
 import { MobileFab } from './ui/MobileFab'
 import { EmptyState } from './ui/EmptyState'
 import type { Lang } from '../i18n'
 import { MonthPicker } from './DatePicker'
-import { btnPrimary, btnSecondary, inputCls, btnDangerOutline } from './ui/Modal'
+import { btnPrimary, btnSecondary, inputCls } from './ui/Modal'
+import { IconButton } from './ui/IconButton'
+import { Segmented } from './ui/Segmented'
+import { ActionMenu } from './ui/ActionMenu'
+import { ActionTh, RowActions, rowLinkCls, tableCls, theadRowCls } from './ui/Table'
+import { BackLink, cardCls, chipCls, pageHeaderCls, pageSubtitleCls, pageTitleCls } from './ui/primitives'
+import { PageActions, detailHeaderCls } from './ui/PageActions'
 
 /** Sales as a list of notes, and one note's detail; the new-sale form lives in SalesView. */
 
-const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
+const card = cardCls
 const fmtDate = (d: string, lang: Lang) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const chipBase = 'inline-flex items-center h-5 px-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap'
 
 type Filter = 'all' | 'paid' | 'due' | 'void'
 const isDue = (s: Sale) => s.status === 'partial' || s.status === 'credit'
 
 export const StatusChip: React.FC<{ sale: Sale; lang: Lang }> = ({ sale, lang }) => {
   const tr = (id: string, en: string) => (lang === 'id' ? id : en)
-  if (sale.status === 'void') return <span className={`${chipBase} bg-[#FEF2F2] text-[#B91C1C]`}>{tr('Dibatalkan', 'Cancelled')}</span>
-  if (isDue(sale)) return <span className={`${chipBase} bg-[#FFFBEB] text-[#B45309]`}>{tr(`Sisa ${rp(sale.remaining)}`, `Due ${rp(sale.remaining)}`)}</span>
-  return <span className={`${chipBase} bg-[#ECFDF3] text-[#15803D]`}>{tr('Lunas', 'Paid')}</span>
+  if (sale.status === 'void') return <span className={chipCls('danger')}>{tr('Dibatalkan', 'Cancelled')}</span>
+  if (isDue(sale)) return <span className={chipCls('warn')}>{tr(`Sisa ${rp(sale.remaining)}`, `Due ${rp(sale.remaining)}`)}</span>
+  return <span className={chipCls('success')}>{tr('Lunas', 'Paid')}</span>
 }
 
 const itemsSummary = (s: Sale) => {
@@ -36,7 +41,10 @@ export const SaleList: React.FC<{
   lang: Lang
   onNew: () => void
   onOpen: (s: Sale) => void
-}> = ({ sales, isOwner, lang, onNew, onOpen }) => {
+  onShare: (s: Sale) => void
+  onVoid: (s: Sale) => void
+  onSettle: (s: Sale) => void
+}> = ({ sales, isOwner, lang, onNew, onOpen, onShare, onVoid, onSettle }) => {
   const tr = (id: string, en: string) => (lang === 'id' ? id : en)
   const [month, setMonth] = useState(todayWIB().slice(0, 7))
   const [q, setQ] = useState('')
@@ -70,28 +78,14 @@ export const SaleList: React.FC<{
   const total = valid.reduce((a, s) => a + s.total_amount, 0)
   const profit = valid.reduce((a, s) => a + s.gross_profit, 0)
   const count = (f: Filter) => inMonth.filter((s) => (f === 'all' ? true : f === 'paid' ? s.status === 'paid' : f === 'due' ? isDue(s) : s.status === 'void')).length
-  const tab = (f: Filter, label: string) => (
-    <button
-      key={f}
-      type="button"
-      onClick={() => setFilter(f)}
-      aria-pressed={filter === f}
-      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12.5px] font-medium cursor-pointer whitespace-nowrap ${
-        filter === f ? 'bg-white text-[#16202A] shadow-[0_1px_2px_rgba(22,32,42,0.1)]' : 'text-[#556270] hover:text-[#16202A]'
-      }`}
-    >
-      {label}
-      <span className="text-[11px] tabular text-[#8A96A3]">{count(f)}</span>
-    </button>
-  )
 
   return (
     <div>
       {inMonth.length > 0 && <MobileFab icon={Plus} label={tr('Tambah penjualan', 'New sale')} onClick={onNew} />}
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div className={pageHeaderCls}>
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{tr('Penjualan', 'Sales')}</h1>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <h1 className={pageTitleCls}>{tr('Penjualan', 'Sales')}</h1>
+          <p className={pageSubtitleCls}>
             {valid.length} {tr('nota bulan ini', 'notes this month')} · {rp(total)}
             {isOwner && (
               <>
@@ -122,12 +116,17 @@ export const SaleList: React.FC<{
           <div className="w-full sm:w-[200px]">
             <MonthPicker value={month} onChange={setMonth} lang={lang} ariaLabel={tr('Bulan', 'Month')} />
           </div>
-          <div className="inline-flex p-1 rounded-[10px] bg-[#F3F5F7] overflow-x-auto self-start lg:self-auto">
-            {tab('all', tr('Semua', 'All'))}
-            {tab('paid', tr('Lunas', 'Paid'))}
-            {tab('due', tr('Piutang', 'Due'))}
-            {tab('void', tr('Dibatalkan', 'Cancelled'))}
-          </div>
+          <Segmented
+            label={tr('Status nota', 'Note status')}
+            value={filter}
+            onChange={setFilter}
+            items={[
+              { key: 'all', label: tr('Semua', 'All'), count: count('all') },
+              { key: 'paid', label: tr('Lunas', 'Paid'), count: count('paid') },
+              { key: 'due', label: tr('Piutang', 'Due'), count: count('due') },
+              { key: 'void', label: tr('Batal', 'Void'), count: count('void') },
+            ]}
+          />
         </div>
 
         {shown.length === 0 ? (
@@ -164,22 +163,22 @@ export const SaleList: React.FC<{
           )
         ) : (
           <>
-            <table className="hidden md:table w-full text-[13px]">
+            <table className={`hidden md:table ${tableCls}`}>
               <thead>
-                <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                <tr className={theadRowCls}>
                   <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Tanggal', 'Date')}</th>
                   <th className="py-2.5 px-3 font-medium">{tr('Pelanggan', 'Customer')}</th>
-                  <th className="py-2.5 px-3 font-medium">{tr('Barang', 'Items')}</th>
+                  <th className="py-2.5 px-3 font-medium max-lg:hidden">{tr('Barang', 'Items')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">Total</th>
                   <th className="py-2.5 px-3 font-medium">Status</th>
-                  <th className="py-2.5 pl-3 pr-5 w-[44px]" aria-label={tr('Buka', 'Open')} />
+                  <ActionTh label={tr('Aksi', 'Actions')} />
                 </tr>
               </thead>
               <tbody>
                 {shown.map((s) => {
                   const off = s.status === 'void'
                   return (
-                    <tr key={s.id} onClick={() => onOpen(s)} className="group border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC] cursor-pointer">
+                    <tr key={s.id} onClick={() => onOpen(s)} className={rowLinkCls}>
                       <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(s.sale_date, lang)}</td>
                       <td className="py-3 px-3">
                         <button
@@ -194,16 +193,26 @@ export const SaleList: React.FC<{
                         </button>
                         <div className="text-[11.5px] text-[#556270] font-mono">{s.invoice_no}</div>
                       </td>
-                      <td className="py-3 px-3 text-[12.5px] text-[#414D5A] max-w-[320px] truncate">{itemsSummary(s)}</td>
+                      <td className="py-3 px-3 text-[12.5px] text-[#414D5A] max-w-[320px] truncate max-lg:hidden">{itemsSummary(s)}</td>
                       <td className={`py-3 px-3 text-right tabular font-semibold whitespace-nowrap ${off ? 'text-[#8A96A3] line-through' : 'text-[#16202A]'}`}>
                         {rp(s.total_amount)}
                       </td>
                       <td className="py-3 px-3">
                         <StatusChip sale={s} lang={lang} />
                       </td>
-                      <td className="py-3 pl-3 pr-5 text-right">
-                        <ChevronRight size={18} className="inline-block text-[#A4AFBB] group-hover:text-[#1769AA] transition-colors" aria-hidden="true" />
-                      </td>
+                      <RowActions>
+                        <IconButton label={tr('Kirim / cetak nota', 'Share / print')} onClick={() => onShare(s)}>
+                          <Send size={15} />
+                        </IconButton>
+                        <ActionMenu
+                          label={tr(`Aksi untuk ${s.invoice_no}`, `Actions for ${s.invoice_no}`)}
+                          items={[
+                            { label: tr('Lihat detail', 'View details'), icon: <Eye size={15} />, onSelect: () => onOpen(s) },
+                            { label: tr('Catat pembayaran', 'Record payment'), icon: <Wallet size={15} />, hidden: off || s.remaining <= 0, onSelect: () => onSettle(s) },
+                            { label: tr('Retur / batalkan', 'Return / cancel'), icon: <Ban size={15} />, danger: true, hidden: off, onSelect: () => onVoid(s) },
+                          ]}
+                        />
+                      </RowActions>
                     </tr>
                   )
                 })}
@@ -248,37 +257,36 @@ export const SaleDetail: React.FC<{
   onBack: () => void
   onShare: () => void
   onVoid: () => void
-}> = ({ sale: s, isOwner, lang, onBack, onShare, onVoid }) => {
+  onSettle: () => void
+}> = ({ sale: s, isOwner, lang, onBack, onShare, onVoid, onSettle }) => {
   const tr = (id: string, en: string) => (lang === 'id' ? id : en)
   const off = s.status === 'void'
+  const due = !off && s.remaining > 0
   return (
     <div>
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] text-[#556270] hover:text-[#16202A] cursor-pointer mb-3">
-        <ArrowLeft size={15} />
-        {tr('Penjualan', 'Sales')}
-      </button>
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{s.customer_name || tr('Pelanggan umum', 'Walk-in')}</h1>
+      <BackLink onClick={onBack}>{tr('Penjualan', 'Sales')}</BackLink>
+      <div className={detailHeaderCls}>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className={pageTitleCls}>{s.customer_name || tr('Pelanggan umum', 'Walk-in')}</h1>
             <StatusChip sale={s} lang={lang} />
           </div>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <p className={pageSubtitleCls}>
             <span className="font-mono">{s.invoice_no}</span> · {fmtDate(s.sale_date, lang)} · {tr('dicatat oleh', 'by')} {s.created_by}
           </p>
         </div>
-        <div className={`w-full sm:w-auto grid ${off ? 'grid-cols-1' : 'grid-cols-2'} sm:flex gap-2`}>
-          {!off && (
-            <button type="button" onClick={onVoid} className={btnDangerOutline}>
-              <Ban size={15} />
-              {tr('Retur / batalkan', 'Return / cancel')}
-            </button>
-          )}
-          <button type="button" onClick={onShare} className={btnSecondary}>
-            <Send size={15} />
-            {tr('Kirim / cetak nota', 'Share / print')}
-          </button>
-        </div>
+        <PageActions
+          menuLabel={tr(`Aksi untuk ${s.invoice_no}`, `Actions for ${s.invoice_no}`)}
+          primary={
+            due
+              ? { label: tr('Catat pembayaran', 'Record payment'), icon: Wallet, onClick: onSettle }
+              : { label: tr('Kirim / cetak nota', 'Share / print'), icon: Send, onClick: onShare }
+          }
+          secondary={[
+            { label: tr('Kirim / cetak nota', 'Share / print'), icon: <Send size={15} />, hidden: !due, onSelect: onShare },
+            { label: tr('Retur / batalkan', 'Return / cancel'), icon: <Ban size={15} />, danger: true, hidden: off, onSelect: onVoid },
+          ]}
+        />
       </div>
 
       {off && (
@@ -305,7 +313,7 @@ export const SaleDetail: React.FC<{
                 </div>
                 <div className="text-right shrink-0 tabular">
                   <div className="text-[13.5px] font-medium text-[#16202A]">{rp(i.subtotal_sell)}</div>
-                  {isOwner && <div className="text-[11.5px] text-[#15803D]">+{rp(i.gross_profit)}</div>}
+                  {isOwner && !off && <div className="text-[11.5px] text-[#15803D]">+{rp(i.gross_profit)}</div>}
                 </div>
               </li>
             ))}
@@ -329,26 +337,33 @@ export const SaleDetail: React.FC<{
                     {pm.payment_type === 'dp' && <span className="text-[#556270]"> · DP</span>}
                     <span className="block text-[11.5px] text-[#556270]">{fmtDate(pm.payment_date, lang)}</span>
                   </span>
-                  <span className="tabular font-medium text-[#16202A]">{rp(pm.amount)}</span>
+                  <span className={`tabular font-medium ${off ? 'text-[#8A96A3] line-through' : 'text-[#16202A]'}`}>{rp(pm.amount)}</span>
                 </li>
               ))}
             </ul>
           )}
           <dl className="m-0 px-4 py-3 grid grid-cols-[1fr_auto] gap-y-1.5 text-[13px]">
-            <dt className="text-[#556270]">{tr('Terbayar', 'Paid')}</dt>
-            <dd className="m-0 text-right tabular text-[#16202A]">{rp(s.paid_amount)}</dd>
-            <dt className="text-[#556270]">{tr('Sisa', 'Remaining')}</dt>
-            <dd className={`m-0 text-right tabular font-semibold ${s.remaining > 0 && !off ? 'text-[#B45309]' : 'text-[#16202A]'}`}>{rp(off ? 0 : s.remaining)}</dd>
-            {isOwner && (
+            {off ? (
+              <>
+                <dt className="text-[#556270]">{tr('Dikembalikan ke pelanggan', 'Refunded to customer')}</dt>
+                <dd className="m-0 text-right tabular font-semibold text-[#16202A]">{rp(s.paid_amount)}</dd>
+              </>
+            ) : (
+              <>
+                <dt className="text-[#556270]">{tr('Terbayar', 'Paid')}</dt>
+                <dd className="m-0 text-right tabular text-[#16202A]">{rp(s.paid_amount)}</dd>
+                <dt className="text-[#556270]">{tr('Sisa', 'Remaining')}</dt>
+                <dd className={`m-0 text-right tabular font-semibold ${s.remaining > 0 ? 'text-[#B45309]' : 'text-[#16202A]'}`}>{rp(s.remaining)}</dd>
+              </>
+            )}
+            {isOwner && !off && (
               <>
                 <dt className="text-[#556270]">{tr('Laba kotor', 'Gross profit')}</dt>
                 <dd className="m-0 text-right tabular text-[#15803D] font-medium">{rp(s.gross_profit)}</dd>
               </>
             )}
           </dl>
-          {s.remaining > 0 && !off && (
-            <p className="m-0 px-4 pb-3 text-[11.5px] text-[#556270]">{tr('Pelunasan dicatat di menu Piutang.', 'Record settlements in Receivables.')}</p>
-          )}
+
         </section>
       </div>
       {s.notes && <p className="m-0 mt-3 text-[12.5px] text-[#556270]">{s.notes}</p>}

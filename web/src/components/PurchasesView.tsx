@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Ban, ChevronRight, PackageSearch, Pencil, Plus, Truck, X } from 'lucide-react'
+import { Ban, ChevronRight, Eye, PackageSearch, Pencil, Plus, Truck, X } from 'lucide-react'
 import { api, rp, todayWIB, type Product, type ProductVariant, type Purchase } from '../api'
 import { MobileFab } from './ui/MobileFab'
 import { EmptyState } from './ui/EmptyState'
 import type { Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 import { DatePicker, MonthPicker } from './DatePicker'
-import { MoneyInput, QtyInput, btnPrimary, btnSecondary, inputCls, btnDangerOutline } from './ui/Modal'
+import { MoneyInput, QtyInput, btnPrimary, btnSecondary, inputCls, stickyBarCls } from './ui/Modal'
 import { VariantPicker, variantTitle } from './VariantPicker'
+import { IconButton } from './ui/IconButton'
+import { ActionMenu } from './ui/ActionMenu'
+import { ActionTh, RowActions, rowCls, rowLinkCls, tableCls, theadRowCls } from './ui/Table'
+import { BackLink, cardCls, chipCls, pageHeaderCls, pageSubtitleCls, pageTitleCls } from './ui/primitives'
+import { PageActions, detailHeaderCls } from './ui/PageActions'
 
 /**
  * Pembelian: goods arriving from a supplier. A purchase adds stock and moves the
@@ -29,7 +34,7 @@ interface Line {
   cost: number
 }
 
-const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
+const card = cardCls
 const fmtDate = (d: string, lang: Lang) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefresh, onToast }) => {
@@ -85,7 +90,7 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
   const monthTotal = active.reduce((s, p) => s + p.total_amount, 0)
   const monthQty = active.reduce((s, p) => s + p.items.reduce((a, i) => a + i.qty, 0), 0)
   const units = (p: Purchase) => p.items.reduce((a, i) => a + i.qty, 0)
-  const voidChip = <span className="inline-flex items-center h-5 px-1.5 rounded-md bg-[#FEF2F2] text-[#B91C1C] text-[11px] font-semibold">{tr('Dibatalkan', 'Cancelled')}</span>
+  const voidChip = <span className={chipCls('danger')}>{tr('Dibatalkan', 'Cancelled')}</span>
 
   const voidModal = (
     <ConfirmModal
@@ -142,44 +147,34 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
     if (!p) return <div className="p-8 text-center text-[13px] text-[#556270]">{tr('Memuat...', 'Loading...')}</div>
     return (
       <div>
-        <button
-          type="button"
-          onClick={() => setView({ kind: 'list' })}
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#556270] hover:text-[#16202A] cursor-pointer mb-3"
-        >
-          <ArrowLeft size={15} />
-          {tr('Pembelian', 'Purchases')}
-        </button>
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{p.supplier || tr('Tanpa nama supplier', 'No supplier')}</h1>
+        <BackLink onClick={() => setView({ kind: 'list' })}>{tr('Pembelian', 'Purchases')}</BackLink>
+        <div className={detailHeaderCls}>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className={pageTitleCls}>{p.supplier || tr('Tanpa nama supplier', 'No supplier')}</h1>
               {p.voided_at && voidChip}
             </div>
-            <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+            <p className={pageSubtitleCls}>
               <span className="font-mono">{p.purchase_no}</span> · {fmtDate(p.purchase_date, lang)}
               {p.supplier_ref && ` · ${tr('nota supplier', 'supplier ref')} ${p.supplier_ref}`}
             </p>
           </div>
-          {!p.voided_at && (
-            <div className="w-full sm:w-auto grid grid-cols-2 sm:flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
+          <PageActions
+            menuLabel={tr(`Aksi untuk ${p.purchase_no}`, `Actions for ${p.purchase_no}`)}
+            primary={p.voided_at ? null : { label: tr('Koreksi', 'Correct'), icon: Pencil, onClick: () => setView({ kind: 'new', correcting: p }) }}
+            secondary={[
+              {
+                label: tr('Batalkan', 'Cancel'),
+                icon: <Ban size={15} />,
+                danger: true,
+                hidden: Boolean(p.voided_at) || !isOwner,
+                onSelect: () => {
                   setVoidReason('')
                   setVoidTarget(p)
-                }}
-                className={btnDangerOutline}
-              >
-                <Ban size={15} />
-                {tr('Batalkan', 'Cancel')}
-              </button>
-              <button type="button" onClick={() => setView({ kind: 'new', correcting: p })} className={btnSecondary}>
-                <Pencil size={15} />
-                {tr('Koreksi', 'Correct')}
-              </button>
-            </div>
-          )}
+                },
+              },
+            ]}
+          />
         </div>
 
         {p.voided_at && (
@@ -190,9 +185,9 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
 
         <section className={card}>
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-[13px]">
+            <table className={tableCls}>
               <thead>
-                <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                <tr className={theadRowCls}>
                   <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Barang', 'Item')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{tr('Jumlah', 'Qty')}</th>
                   {isOwner && <th className="py-2.5 px-3 font-medium text-right">{tr('Harga beli', 'Unit cost')}</th>}
@@ -201,7 +196,7 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
               </thead>
               <tbody>
                 {p.items.map((i) => (
-                  <tr key={i.id} className="border-b border-[#EEF1F4]">
+                  <tr key={i.id} className={rowCls}>
                     <td className="py-3 pl-5 pr-3">
                       <div className="text-[#16202A]">{i.item_name}</div>
                       <div className="text-[11.5px] text-[#556270] font-mono">{i.variant_code}</div>
@@ -247,10 +242,11 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
   return (
     <div>
       {(loading || list.length > 0) && <MobileFab icon={Plus} label={tr('Catat pembelian', 'Record purchase')} onClick={() => setView({ kind: 'new' })} />}
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      {voidModal}
+      <div className={pageHeaderCls}>
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{tr('Pembelian', 'Purchases')}</h1>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <h1 className={pageTitleCls}>{tr('Pembelian', 'Purchases')}</h1>
+          <p className={pageSubtitleCls}>
             {tr('Barang masuk dari supplier. Stok bertambah saat pembelian disimpan.', 'Goods in from suppliers. Stock goes up when a purchase is saved.')}
           </p>
         </div>
@@ -295,15 +291,15 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
           />
         ) : (
           <>
-            <table className="hidden md:table w-full text-[13px]">
+            <table className={`hidden md:table ${tableCls}`}>
               <thead>
-                <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                <tr className={theadRowCls}>
                   <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Tanggal', 'Date')}</th>
                   <th className="py-2.5 px-3 font-medium">{tr('Supplier', 'Supplier')}</th>
                   <th className="py-2.5 px-3 font-medium">{tr('No. nota', 'Note no.')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{tr('Barang', 'Items')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{isOwner ? 'Total' : ''}</th>
-                  <th className="py-2.5 pl-3 pr-5 w-[44px]" aria-label={tr('Buka', 'Open')} />
+                  <ActionTh label={tr('Aksi', 'Actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -311,7 +307,7 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
                   <tr
                     key={p.id}
                     onClick={() => setView({ kind: 'detail', id: p.id })}
-                    className="group border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC] cursor-pointer"
+                    className={rowLinkCls}
                   >
                     <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(p.purchase_date, lang)}</td>
                     <td className="py-3 px-3">
@@ -339,9 +335,35 @@ export const PurchasesView: React.FC<Props> = ({ products, isOwner, lang, onRefr
                     <td className={`py-3 px-3 text-right tabular font-semibold whitespace-nowrap ${p.voided_at ? 'text-[#8A96A3] line-through' : 'text-[#16202A]'}`}>
                       {isOwner ? rp(p.total_amount) : ''}
                     </td>
-                    <td className="py-3 pl-3 pr-5 text-right">
-                      <ChevronRight size={18} className="inline-block text-[#A4AFBB] group-hover:text-[#1769AA] transition-colors" aria-hidden="true" />
-                    </td>
+                    <RowActions>
+                      {p.voided_at ? (
+                        <IconButton label={tr('Lihat detail', 'View details')} onClick={() => setView({ kind: 'detail', id: p.id })}>
+                          <Eye size={15} />
+                        </IconButton>
+                      ) : (
+                        <>
+                          <IconButton label={tr('Koreksi', 'Correct')} onClick={() => setView({ kind: 'new', correcting: p })}>
+                            <Pencil size={15} />
+                          </IconButton>
+                          <ActionMenu
+                            label={tr(`Aksi untuk ${p.purchase_no}`, `Actions for ${p.purchase_no}`)}
+                            items={[
+                              { label: tr('Lihat detail', 'View details'), icon: <Eye size={15} />, onSelect: () => setView({ kind: 'detail', id: p.id }) },
+                              {
+                                label: tr('Batalkan', 'Cancel'),
+                                icon: <Ban size={15} />,
+                                danger: true,
+                                hidden: !isOwner,
+                                onSelect: () => {
+                                  setVoidReason('')
+                                  setVoidTarget(p)
+                                },
+                              },
+                            ]}
+                          />
+                        </>
+                      )}
+                    </RowActions>
                   </tr>
                 ))}
               </tbody>
@@ -457,11 +479,8 @@ const PurchaseForm: React.FC<{
 
   return (
     <div>
-      <button type="button" onClick={onCancel} className="inline-flex items-center gap-1.5 text-[13px] text-[#556270] hover:text-[#16202A] cursor-pointer mb-3">
-        <ArrowLeft size={15} />
-        {correcting ? correcting.purchase_no : tr('Pembelian', 'Purchases')}
-      </button>
-      <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">
+      <BackLink onClick={onCancel}>{correcting ? correcting.purchase_no : tr('Pembelian', 'Purchases')}</BackLink>
+      <h1 className={pageTitleCls}>
         {correcting ? tr(`Koreksi ${correcting.purchase_no}`, `Correct ${correcting.purchase_no}`) : tr('Catat pembelian', 'Record purchase')}
       </h1>
       <p className="text-[12.5px] text-[#556270] m-0 mt-0.5 mb-4">
@@ -564,7 +583,7 @@ const PurchaseForm: React.FC<{
         </div>
 
         {/* Footer */}
-        <div className="sticky bottom-[80px] md:bottom-0 z-10 max-md:shadow-[0_-8px_20px_-12px_rgba(22,32,42,0.25)] px-4 md:px-5 py-3 bg-white border-t border-[#E3E8EE] rounded-b-2xl flex items-center gap-3">
+        <div className={stickyBarCls}>
           <div className="flex-1 min-w-0" aria-live="polite">
             {err ? (
               <span className="text-[12.5px] font-medium text-[#B91C1C]">{err}</span>

@@ -159,7 +159,7 @@ export const OptionsEditor: React.FC<OptionsEditorProps> = ({ value, onChange, l
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
               {o.values.map((v, vi) => (
-                <span key={vi} className="inline-flex items-center h-8 rounded-lg border border-[#C5CED8] bg-white pl-2 pr-0.5 focus-within:border-[#1769AA]">
+                <span key={vi} className="inline-flex items-center h-8 max-md:h-10 rounded-lg border border-[#C5CED8] bg-white pl-2.5 pr-0.5 focus-within:border-[#1769AA]">
                   <input
                     value={v.text}
                     onChange={(e) => update(o.key, (x) => ({ ...x, values: x.values.map((y, j) => (j === vi ? { ...y, text: e.target.value } : y)) }))}
@@ -171,7 +171,7 @@ export const OptionsEditor: React.FC<OptionsEditorProps> = ({ value, onChange, l
                     type="button"
                     onClick={() => update(o.key, (x) => ({ ...x, values: x.values.filter((_, j) => j !== vi) }))}
                     aria-label={tr(`Hapus ${v.text}`, `Remove ${v.text}`)}
-                    className="w-6 h-6 rounded-md grid place-items-center text-[#8A96A3] hover:text-[#DC2626] cursor-pointer"
+                    className="w-6 h-6 max-md:w-8 max-md:h-8 rounded-md grid place-items-center text-[#8A96A3] hover:text-[#DC2626] cursor-pointer"
                   >
                     <X size={13} />
                   </button>
@@ -195,7 +195,7 @@ export const OptionsEditor: React.FC<OptionsEditorProps> = ({ value, onChange, l
                 onBlur={() => addValues(o.key, drafts[o.key] ?? '')}
                 placeholder={o.values.length ? tr('+ nilai lain', '+ another') : tr('Ketik nilai, tekan Enter', 'Type a value, press Enter')}
                 aria-label={tr(`Tambah nilai ${o.name}`, `Add ${o.name} value`)}
-                className="h-8 min-w-[150px] flex-1 px-2 rounded-lg border border-dashed border-[#C5CED8] bg-white text-[12.5px] focus:outline-none focus:border-[#1769AA]"
+                className="h-8 max-md:h-10 min-w-[150px] flex-1 px-2.5 rounded-lg border border-dashed border-[#C5CED8] bg-white text-[12.5px] focus:outline-none focus:border-[#1769AA]"
               />
             </div>
             {suggestions.length > 0 && (
@@ -252,128 +252,179 @@ interface ComboTableProps {
   lang: 'id' | 'en'
 }
 
-/** One row per combination: include it, then code, prices and opening stock; plus a fill-all row. */
+/**
+ * One row per combination with labelled columns (Varian · Kode · Modal · Harga jual · Stok awal).
+ * The "Sama untuk semua" row writes into every row as you type, like the bulk row in marketplace
+ * variant tables. × drops a combination the shop does not sell; it can be brought back below.
+ * On phones each variant becomes a small card and every field carries its own label.
+ */
 export const ComboTable: React.FC<ComboTableProps> = ({ combos, rows, onChange, showCost, unit, codeError, lang }) => {
   const tr = (id: string, en: string) => (lang === 'id' ? id : en)
-  const [bulk, setBulk] = useState({ cost: 0, sell: 0, stock: 0 })
+  const [bulk, setBulk] = useState<{ cost: number | null; sell: number | null; stock: number | null }>({ cost: null, sell: null, stock: null })
   const keys = combos.map(comboKey)
-  const included = keys.filter((k) => rows[k]?.include).length
+  const included = keys.filter((k) => rows[k]?.include)
+  const dropped = keys.length - included.length
   const set = (k: string, patch: Partial<ComboRow>) => onChange({ ...rows, [k]: { ...rows[k], ...patch } })
   const applyAll = (patch: Partial<ComboRow>) => {
     const next = { ...rows }
     for (const k of keys) if (next[k]?.include) next[k] = { ...next[k], ...patch }
     onChange(next)
   }
-  const toggleAll = (on: boolean) => {
+  const restoreAll = () => {
     const next = { ...rows }
-    for (const k of keys) next[k] = { ...next[k], include: on }
+    for (const k of keys) next[k] = { ...next[k], include: true }
     onChange(next)
   }
 
   if (combos.length === 0) return null
+  const cols = showCost
+    ? 'sm:grid-cols-[minmax(0,1fr)_120px_128px_128px_88px_32px]'
+    : 'sm:grid-cols-[minmax(0,1fr)_140px_136px_96px_32px]'
+  const grid = `grid grid-cols-2 ${cols} gap-2 sm:items-center`
+  const cap = 'sm:hidden block text-[11.5px] font-medium text-[#556270] mb-1'
+  const cell = (label: string, node: React.ReactNode, wide = false) => (
+    <label className={`block min-w-0 ${wide ? 'col-span-2 sm:col-span-1' : ''}`}>
+      <span className={cap}>{label}</span>
+      {node}
+    </label>
+  )
+
   return (
     <div className="rounded-xl border border-[#E3E8EE] overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#F8FAFC] border-b border-[#E3E8EE] text-[12.5px]">
-        <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-[#16202A]">
-          <input
-            type="checkbox"
-            checked={included === keys.length}
-            ref={(el) => {
-              if (el) el.indeterminate = included > 0 && included < keys.length
-            }}
-            onChange={(e) => toggleAll(e.target.checked)}
-            className="w-4 h-4 accent-[#1769AA]"
-          />
-          {tr(`${included} dari ${keys.length} kombinasi dipilih`, `${included} of ${keys.length} combinations selected`)}
-        </label>
+      <div className={`max-sm:hidden ${grid} px-3 py-2 bg-[#F8FAFC] border-b border-[#E3E8EE] text-[11.5px] font-medium text-[#556270]`}>
+        <span>
+          {tr('Varian', 'Variant')} <span className="text-[#8A96A3]">({included.length})</span>
+        </span>
+        <span>{tr('Kode', 'Code')}</span>
+        {showCost && <span>{tr('Modal', 'Cost')}</span>}
+        <span>{tr('Harga jual', 'Price')}</span>
+        <span>{tr('Stok awal', 'Opening stock')}</span>
+        <span />
       </div>
-      {included > 1 && (
-        <div className={`grid ${showCost ? 'grid-cols-[1fr_1fr_0.7fr]' : 'grid-cols-[1fr_0.7fr]'} gap-2 items-end px-3 py-2.5 border-b border-[#E3E8EE] bg-[#F3F8FC]`}>
-          {showCost && (
-            <div>
-              <div className="text-[11px] font-medium text-[#556270] mb-1">{tr('Modal untuk semua', 'Cost for all')}</div>
-              <div className="flex gap-1">
-                <MoneyInput value={bulk.cost} onChange={(n) => setBulk((b) => ({ ...b, cost: n }))} aria-label={tr('Modal untuk semua', 'Cost for all')} />
-                <button
-                  type="button"
-                  onClick={() => applyAll({ cost: bulk.cost })}
-                  className="h-10 px-2.5 rounded-lg bg-[#1769AA] text-white text-[12px] font-medium cursor-pointer shrink-0"
-                >
-                  {tr('Isi', 'Fill')}
-                </button>
-              </div>
-            </div>
+
+      {included.length > 1 && (
+        <div className={`${grid} px-3 py-2.5 bg-[#F3F8FC] border-b border-[#E3E8EE]`}>
+          <div className="col-span-2 min-w-0">
+            <div className="text-[12.5px] font-semibold text-[#16202A]">{tr('Sama untuk semua', 'Same for all')}</div>
+            <div className="text-[11.5px] text-[#556270]">{tr('Ketik di sini, semua varian ikut terisi.', 'Type here to fill every variant.')}</div>
+          </div>
+          {showCost &&
+            cell(
+              tr('Modal', 'Cost'),
+              <MoneyInput
+                value={bulk.cost ?? 0}
+                onChange={(n) => {
+                  setBulk((b) => ({ ...b, cost: n }))
+                  applyAll({ cost: n })
+                }}
+                aria-label={tr('Modal untuk semua varian', 'Cost for every variant')}
+              />,
+            )}
+          {cell(
+            tr('Harga jual', 'Price'),
+            <MoneyInput
+              value={bulk.sell ?? 0}
+              onChange={(n) => {
+                setBulk((b) => ({ ...b, sell: n }))
+                applyAll({ sell: n })
+              }}
+              aria-label={tr('Harga jual untuk semua varian', 'Price for every variant')}
+            />,
           )}
-          <div>
-            <div className="text-[11px] font-medium text-[#556270] mb-1">{tr('Harga jual untuk semua', 'Price for all')}</div>
-            <div className="flex gap-1">
-              <MoneyInput value={bulk.sell} onChange={(n) => setBulk((b) => ({ ...b, sell: n }))} aria-label={tr('Harga jual untuk semua', 'Price for all')} />
-              <button
-                type="button"
-                onClick={() => applyAll({ sell: bulk.sell })}
-                className="h-10 px-2.5 rounded-lg bg-[#1769AA] text-white text-[12px] font-medium cursor-pointer shrink-0"
-              >
-                {tr('Isi', 'Fill')}
-              </button>
-            </div>
-          </div>
-          <div>
-            <div className="text-[11px] font-medium text-[#556270] mb-1">{tr('Stok awal semua', 'Stock for all')}</div>
-            <div className="flex gap-1">
-              <QtyInput value={bulk.stock} onChange={(n) => setBulk((b) => ({ ...b, stock: n }))} aria-label={tr('Stok awal semua', 'Stock for all')} />
-              <button
-                type="button"
-                onClick={() => applyAll({ stock: bulk.stock })}
-                className="h-10 px-2.5 rounded-lg bg-[#1769AA] text-white text-[12px] font-medium cursor-pointer shrink-0"
-              >
-                {tr('Isi', 'Fill')}
-              </button>
-            </div>
-          </div>
+          {cell(
+            tr('Stok awal', 'Opening stock'),
+            <QtyInput
+              value={bulk.stock ?? 0}
+              onChange={(n) => {
+                setBulk((b) => ({ ...b, stock: n }))
+                applyAll({ stock: n })
+              }}
+              aria-label={tr('Stok awal untuk semua varian', 'Opening stock for every variant')}
+            />,
+          )}
+          <span className="max-sm:hidden" />
         </div>
       )}
-      <ul className="list-none m-0 p-0 divide-y divide-[#EEF1F4] max-h-[46vh] overflow-y-auto">
+
+      <ul className="list-none m-0 p-0 divide-y divide-[#EEF1F4] sm:max-h-[46vh] sm:overflow-y-auto">
         {combos.map((vals, i) => {
           const k = keys[i]
           const r = rows[k]
-          if (!r) return null
-          const err = r.include ? codeError(r.code, k) : null
+          if (!r || !r.include) return null
+          const name = comboName(vals)
+          const err = codeError(r.code, k)
+          const remove = (
+            <button
+              type="button"
+              onClick={() => set(k, { include: false })}
+              aria-label={tr(`Jangan buat ${name}`, `Skip ${name}`)}
+              title={tr('Jangan buat varian ini', 'Skip this variant')}
+              className="w-8 h-8 shrink-0 rounded-lg grid place-items-center text-[#8A96A3] hover:text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+            >
+              <X size={15} />
+            </button>
+          )
           return (
-            <li key={k} className={`px-3 py-2.5 ${r.include ? '' : 'bg-[#FAFBFC]'}`}>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={r.include} onChange={(e) => set(k, { include: e.target.checked })} className="w-4 h-4 accent-[#1769AA]" />
-                <span className={`text-[13px] font-semibold ${r.include ? 'text-[#16202A]' : 'text-[#8A96A3]'}`}>{comboName(vals)}</span>
-              </label>
-              {r.include && (
-                <div className={`mt-2 grid grid-cols-2 ${showCost ? 'sm:grid-cols-[1.3fr_1fr_1fr_0.8fr]' : 'sm:grid-cols-[1.3fr_1fr_0.8fr]'} gap-2 pl-6`}>
-                  <div className="col-span-2 sm:col-span-1">
-                    <input
-                      value={r.code}
-                      onChange={(e) => set(k, { code: e.target.value.toUpperCase(), codeTouched: true })}
-                      aria-label={tr(`Kode ${comboName(vals)}`, `${comboName(vals)} code`)}
-                      className={`${inputCls} font-mono uppercase text-[12.5px] ${err ? 'border-[#FCA5A5]' : ''}`}
-                    />
-                    {err && <div className="mt-0.5 text-[11px] text-[#B91C1C]">{err}</div>}
-                  </div>
-                  {showCost && <MoneyInput value={r.cost} onChange={(n) => set(k, { cost: n })} aria-label={tr(`Modal ${comboName(vals)}`, `${comboName(vals)} cost`)} />}
-                  <MoneyInput value={r.sell} onChange={(n) => set(k, { sell: n })} aria-label={tr(`Harga jual ${comboName(vals)}`, `${comboName(vals)} price`)} />
-                  <QtyInput
-                    value={r.stock}
-                    onChange={(n) => set(k, { stock: n })}
-                    suffix={unit}
-                    aria-label={tr(`Stok awal ${comboName(vals)}`, `${comboName(vals)} opening stock`)}
+            <li key={k} className={`${grid} px-3 py-2.5`}>
+              <div className="col-span-2 sm:col-span-1 flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[13px] font-semibold text-[#16202A] break-words">{name}</span>
+                <span className="sm:hidden">{remove}</span>
+              </div>
+              {cell(
+                tr('Kode', 'Code'),
+                <>
+                  <input
+                    value={r.code}
+                    onChange={(e) => set(k, { code: e.target.value.toUpperCase(), codeTouched: true })}
+                    aria-label={tr(`Kode ${name}`, `${name} code`)}
+                    className={`${inputCls} px-2.5 font-mono uppercase text-[12px] ${err ? 'border-[#FCA5A5]' : ''}`}
                   />
-                </div>
+                  {err && <span className="block mt-0.5 text-[11px] text-[#B91C1C]">{err}</span>}
+                </>,
               )}
+              {showCost && cell(tr('Modal', 'Cost'), <MoneyInput value={r.cost} onChange={(n) => set(k, { cost: n })} aria-label={tr(`Modal ${name}`, `${name} cost`)} />)}
+              {cell(tr('Harga jual', 'Price'), <MoneyInput value={r.sell} onChange={(n) => set(k, { sell: n })} aria-label={tr(`Harga jual ${name}`, `${name} price`)} />)}
+              {cell(
+                tr('Stok awal', 'Opening stock'),
+                <QtyInput value={r.stock} onChange={(n) => set(k, { stock: n })} suffix={unit} aria-label={tr(`Stok awal ${name}`, `${name} opening stock`)} />,
+              )}
+              <span className="max-sm:hidden">{remove}</span>
             </li>
           )
         })}
       </ul>
-      <div className="px-3 py-2 border-t border-[#E3E8EE] bg-[#F8FAFC] text-[11.5px] text-[#556270]">
-        {showCost
-          ? tr('Kolom: kode · modal · harga jual · stok awal', 'Columns: code · cost · price · opening stock')
-          : tr('Kolom: kode · harga jual · stok awal', 'Columns: code · price · opening stock')}
-      </div>
+
+      {included.length === 0 && (
+        <div className="px-3 py-3 text-[12.5px] text-[#556270]">{tr('Pilih kombinasi yang mau dibuat di bawah.', 'Pick the combinations to create below.')}</div>
+      )}
+
+      {dropped > 0 && (
+        <div className="px-3 py-2.5 border-t border-[#E3E8EE] bg-[#F8FAFC]">
+          <div className="flex items-center justify-between gap-2 mb-1.5 text-[12px] text-[#556270]">
+            <span>{tr(`Tidak dibuat (${dropped})`, `Not created (${dropped})`)}</span>
+            {dropped > 1 && (
+              <button type="button" onClick={restoreAll} className="font-medium text-[#1769AA] hover:underline cursor-pointer">
+                {tr('Buat semua', 'Create all')}
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {keys.map((k, i) =>
+              rows[k] && !rows[k].include ? (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => set(k, { include: true })}
+                  className="inline-flex items-center gap-1 h-8 max-md:h-10 px-2.5 rounded-lg border border-dashed border-[#C5CED8] bg-white text-[12.5px] text-[#414D5A] hover:border-[#1769AA] hover:text-[#1769AA] cursor-pointer"
+                >
+                  <Plus size={13} />
+                  {comboName(combos[i])}
+                </button>
+              ) : null,
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -138,7 +138,7 @@ export const Select: React.FC<SelectProps> = ({ value, onChange, options, id, ar
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className={`w-full ${compact ? 'h-9' : 'h-10 max-md:h-11'} pl-3 pr-10 border rounded-[10px] bg-white text-left text-[13px] whitespace-nowrap overflow-hidden text-ellipsis cursor-pointer transition-[border-color,box-shadow] focus:outline-none focus-visible:border-[#1769AA] focus-visible:ring-4 focus-visible:ring-[#1769AA]/12 disabled:bg-[#F3F5F7] disabled:text-[#556270] disabled:cursor-not-allowed ${
+        className={`w-full ${compact ? 'h-9' : 'h-10 max-md:h-11 max-md:text-[14px]'} pl-3 pr-10 border rounded-[10px] bg-white text-left text-[13px] whitespace-nowrap overflow-hidden text-ellipsis cursor-pointer transition-[border-color,box-shadow] focus:outline-none focus-visible:border-[#1769AA] focus-visible:ring-4 focus-visible:ring-[#1769AA]/12 disabled:bg-[#F3F5F7] disabled:text-[#556270] disabled:cursor-not-allowed ${
           open ? 'border-[#1769AA] ring-4 ring-[#1769AA]/12' : attention ? 'border-[#FCD34D]' : 'border-[#C5CED8] hover:border-[#8A96A3]'
         } ${selected ? 'text-[#16202A]' : 'text-[#8A96A3]'}`}
       >

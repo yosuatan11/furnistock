@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Check, ChevronRight, ClipboardCheck, ClipboardList, Search } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, ClipboardCheck, ClipboardList, Eye, Search } from 'lucide-react'
 import { api, rp, todayWIB, type OpnameDraft, type Product, type ProductVariant, type StockOpname } from '../api'
 import { MobileFab } from './ui/MobileFab'
 import { EmptyState } from './ui/EmptyState'
 import type { Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 import { DatePicker } from './DatePicker'
-import { btnPrimary, btnSecondary, inputCls } from './ui/Modal'
+import { btnPrimary, btnSecondary, inputCls, stickyBarCls } from './ui/Modal'
 import { Select } from './ui/Select'
+import { IconButton } from './ui/IconButton'
+import { Segmented } from './ui/Segmented'
+import { ActionTh, RowActions, rowLinkCls, tableCls, theadRowCls } from './ui/Table'
 import { variantTitle } from './VariantPicker'
+import { BackLink, cardCls, chipCls, pageHeaderCls, pageSubtitleCls, pageTitleCls } from './ui/primitives'
 
 /**
  * Stok opname in three stages: count (a draft saved on the server as you type),
@@ -26,7 +30,7 @@ interface Props {
 
 type View = { kind: 'list' } | { kind: 'draft'; id: number } | { kind: 'detail'; opname: StockOpname }
 
-const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
+const card = cardCls
 const fmtDate = (d: string, lang: Lang) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 const fmtTime = (iso: string, lang: Lang) => {
   const d = new Date(iso)
@@ -37,9 +41,7 @@ const fmtTime = (iso: string, lang: Lang) => {
 }
 const diffCls = (d: number) => (d === 0 ? 'text-[#15803D]' : d > 0 ? 'text-[#1769AA]' : 'text-[#B91C1C]')
 const signed = (d: number) => (d > 0 ? `+${d}` : `${d}`)
-const chip = 'inline-flex items-center h-5 px-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap'
-const backLink = 'inline-flex items-center gap-1.5 text-[13px] text-[#556270] hover:text-[#16202A] cursor-pointer mb-3'
-const h1 = 'text-[24px] font-bold tracking-tight text-[#16202A] m-0'
+const h1 = pageTitleCls
 const statsGrid = (owner: boolean) => `${card} mb-4 grid grid-cols-2 ${owner ? 'md:grid-cols-5' : 'md:grid-cols-4'} md:divide-x divide-[#EEF1F4]`
 
 const Stat: React.FC<{ label: string; value: React.ReactNode; tone?: string }> = ({ label, value, tone = 'text-[#16202A]' }) => (
@@ -120,10 +122,10 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
       {(loading || list.length > 0 || drafts.length > 0) && (
         <MobileFab icon={ClipboardCheck} label={tr('Mulai hitung', 'Start count')} onClick={() => void start()} disabled={starting} />
       )}
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div className={pageHeaderCls}>
         <div>
           <h1 className={h1}>{tr('Stok opname', 'Stock count')}</h1>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <p className={pageSubtitleCls}>
             {tr('Cocokkan stok di sistem dengan jumlah fisik di toko dan gudang', 'Match system stock with what is physically there')}
           </p>
         </div>
@@ -150,7 +152,7 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
                     <span className="flex-1 min-w-0">
                       <span className="flex items-center gap-2">
                         <span className="text-[13.5px] font-medium text-[#16202A]">{fmtDate(d.opname_date, lang)}</span>
-                        <span className={`${chip} bg-[#FFFBEB] text-[#B45309]`}>Draft</span>
+                        <span className={chipCls('warn')}>Draft</span>
                       </span>
                       <span className="block text-[11.5px] text-[#556270]">
                         {tr('terakhir diubah', 'last edited')} {fmtTime(d.updated_at, lang)} · {d.updated_by}
@@ -196,15 +198,15 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
           />
         ) : (
           <>
-            <table className="hidden md:table w-full text-[13px]">
+            <table className={`hidden md:table ${tableCls}`}>
               <thead>
-                <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                <tr className={theadRowCls}>
                   <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Tanggal', 'Date')}</th>
                   <th className="py-2.5 px-3 font-medium">{tr('No. opname', 'Count no.')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{tr('Dihitung', 'Counted')}</th>
                   <th className="py-2.5 px-3 font-medium">{tr('Hasil', 'Result')}</th>
                   {isOwner && <th className="py-2.5 px-3 font-medium text-right">{tr('Nilai selisih', 'Value')}</th>}
-                  <th className="py-2.5 pl-3 pr-5 w-[44px]" aria-label={tr('Buka', 'Open')} />
+                  <ActionTh label={tr('Aksi', 'Actions')} />
                 </tr>
               </thead>
               <tbody>
@@ -215,7 +217,7 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
                     <tr
                       key={o.id}
                       onClick={() => setView({ kind: 'detail', opname: o })}
-                      className="group border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC] cursor-pointer"
+                      className={rowLinkCls}
                     >
                       <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(o.opname_date, lang)}</td>
                       <td className="py-3 px-3">
@@ -236,9 +238,9 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
                       </td>
                       <td className="py-3 px-3">
                         {diffs.length ? (
-                          <span className={`${chip} bg-[#FFFBEB] text-[#B45309]`}>{tr(`${diffs.length} selisih`, `${diffs.length} differ`)}</span>
+                          <span className={chipCls('warn')}>{tr(`${diffs.length} selisih`, `${diffs.length} differ`)}</span>
                         ) : (
-                          <span className={`${chip} bg-[#ECFDF3] text-[#15803D]`}>{tr('Semua cocok', 'All match')}</span>
+                          <span className={chipCls('success')}>{tr('Semua cocok', 'All match')}</span>
                         )}
                       </td>
                       {isOwner && (
@@ -246,9 +248,11 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
                           {value ? rp(value) : '–'}
                         </td>
                       )}
-                      <td className="py-3 pl-3 pr-5 text-right">
-                        <ChevronRight size={18} className="inline-block text-[#A4AFBB] group-hover:text-[#1769AA] transition-colors" aria-hidden="true" />
-                      </td>
+                      <RowActions>
+                        <IconButton label={tr('Lihat detail', 'View details')} onClick={() => setView({ kind: 'detail', opname: o })}>
+                          <Eye size={15} />
+                        </IconButton>
+                      </RowActions>
                     </tr>
                   )
                 })}
@@ -271,9 +275,9 @@ export const StockOpnameView: React.FC<Props> = ({ products, isOwner, lang, onRe
                         </span>
                       </span>
                       {diffs ? (
-                        <span className={`${chip} bg-[#FFFBEB] text-[#B45309]`}>{tr(`${diffs} selisih`, `${diffs} differ`)}</span>
+                        <span className={chipCls('warn')}>{tr(`${diffs} selisih`, `${diffs} differ`)}</span>
                       ) : (
-                        <span className={`${chip} bg-[#ECFDF3] text-[#15803D]`}>{tr('Cocok', 'Match')}</span>
+                        <span className={chipCls('success')}>{tr('Cocok', 'Match')}</span>
                       )}
                       <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
                     </button>
@@ -453,7 +457,7 @@ const CountSheet: React.FC<{
       {(
         [
           ['count', tr('Hitung', 'Count')],
-          ['review', tr('Tinjau & terapkan', 'Review & apply')],
+          ['review', isOwner ? tr('Tinjau & terapkan', 'Review & apply') : tr('Tinjau', 'Review')],
         ] as const
       ).map(([key, label], i) => {
         const on = step === key
@@ -473,30 +477,13 @@ const CountSheet: React.FC<{
     </ol>
   )
 
-  const tab = (f: Filter, label: string, n: number) => (
-    <button
-      key={f}
-      type="button"
-      onClick={() => setFilter(f)}
-      aria-pressed={filter === f}
-      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12.5px] font-medium cursor-pointer whitespace-nowrap ${
-        filter === f ? 'bg-white text-[#16202A] shadow-[0_1px_2px_rgba(22,32,42,0.1)]' : 'text-[#556270] hover:text-[#16202A]'
-      }`}
-    >
-      {label}
-      <span className="text-[11px] tabular text-[#8A96A3]">{n}</span>
-    </button>
-  )
   const countCols = showSystem ? 'grid-cols-[1fr_120px] md:grid-cols-[1fr_90px_150px_80px]' : 'grid-cols-[1fr_120px] md:grid-cols-[1fr_150px]'
   const reviewCols = isOwner ? 'md:grid-cols-[1fr_90px_90px_90px_130px]' : 'md:grid-cols-[1fr_90px_90px_90px]'
 
   return (
     <div>
-      <button type="button" onClick={() => void leave()} className={backLink}>
-        <ArrowLeft size={15} />
-        {tr('Stok opname', 'Stock count')}
-      </button>
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <BackLink onClick={() => void leave()}>{tr('Stok opname', 'Stock count')}</BackLink>
+      <div className={pageHeaderCls}>
         <div>
           <h1 className={h1}>{tr('Hitung stok', 'Count stock')}</h1>
           <p className={`text-[12.5px] m-0 mt-0.5 ${saveState === 'error' ? 'text-[#B91C1C]' : 'text-[#556270]'}`} aria-live="polite">
@@ -543,11 +530,16 @@ const CountSheet: React.FC<{
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex p-1 rounded-[10px] bg-[#F3F5F7]">
-                {tab('all', tr('Semua', 'All'), all.length)}
-                {tab('todo', tr('Belum', 'To do'), all.length - counted.length)}
-                {tab('done', tr('Sudah', 'Done'), counted.length)}
-              </div>
+              <Segmented
+                label={tr('Status hitung', 'Count status')}
+                value={filter}
+                onChange={setFilter}
+                items={[
+                  { key: 'all', label: tr('Semua', 'All'), count: all.length },
+                  { key: 'todo', label: tr('Belum', 'To do'), count: all.length - counted.length },
+                  { key: 'done', label: tr('Sudah', 'Done'), count: counted.length },
+                ]}
+              />
               {isOwner && (
                 <label className="inline-flex items-center gap-2 text-[12.5px] text-[#414D5A] cursor-pointer select-none">
                   <input type="checkbox" checked={showSystem} onChange={(e) => setShowSystem(e.target.checked)} className="w-4 h-4 accent-[#1769AA] cursor-pointer" />
@@ -622,7 +614,7 @@ const CountSheet: React.FC<{
             })}
           </ul>
 
-          <div className="sticky bottom-[80px] md:bottom-0 z-10 max-md:shadow-[0_-8px_20px_-12px_rgba(22,32,42,0.25)] px-4 md:px-5 py-3 bg-white border-t border-[#E3E8EE] rounded-b-2xl flex items-center gap-3">
+          <div className={stickyBarCls}>
             <button type="button" onClick={() => setConfirm('delete')} className="h-10 px-1 shrink-0 text-[13px] font-medium text-[#B91C1C] hover:underline cursor-pointer">
               {tr('Hapus draft', 'Delete draft')}
             </button>
@@ -666,7 +658,7 @@ const CountSheet: React.FC<{
           <section className={card}>
             <div className="px-4 md:px-5 py-3 border-b border-[#E3E8EE]">
               <h2 className="m-0 text-[14px] font-semibold text-[#16202A]">
-                {diffs.length ? tr('Stok yang akan diubah', 'Stock that will change') : tr('Semua yang dihitung cocok', 'Everything counted matches')}
+                {diffs.length ? (isOwner ? tr('Stok yang akan diubah', 'Stock that will change') : tr('Selisih yang ditemukan', 'Differences found')) : tr('Semua yang dihitung cocok', 'Everything counted matches')}
               </h2>
               <p className="m-0 mt-0.5 text-[12px] text-[#556270]">
                 {diffs.length
@@ -729,18 +721,38 @@ const CountSheet: React.FC<{
                 </p>
               )}
             </div>
-            <div className="sticky bottom-[80px] md:bottom-0 z-10 max-md:shadow-[0_-8px_20px_-12px_rgba(22,32,42,0.25)] px-4 md:px-5 py-3 bg-white border-t border-[#E3E8EE] rounded-b-2xl flex items-center gap-3">
+            <div className={stickyBarCls}>
               <div className="flex-1 min-w-0 text-[12.5px]" aria-live="polite">
-                {err && <span className="font-medium text-[#B91C1C]">{err}</span>}
+                {err ? (
+                  <span className="font-medium text-[#B91C1C]">{err}</span>
+                ) : (
+                  !isOwner && <span className="max-sm:hidden text-[#556270]">{tr('Owner yang menerapkan hasil ini ke stok.', 'The owner applies this to stock.')}</span>
+                )}
               </div>
               <div className="flex gap-2 justify-end shrink-0">
                 <button type="button" onClick={() => setStep('count')} aria-label={tr('Kembali hitung', 'Back to count')} className={btnSecondary}>
                   <ArrowLeft size={15} />
                   <span className="max-sm:hidden">{tr('Kembali hitung', 'Back to count')}</span>
+                  <span className="sm:hidden">{tr('Kembali', 'Back')}</span>
                 </button>
-                <button type="button" onClick={() => setConfirm('apply')} className={btnPrimary}>
-                  {diffs.length ? tr('Terapkan ke stok', 'Apply to stock') : tr('Simpan hasil', 'Save count')}
-                </button>
+                {isOwner ? (
+                  <button type="button" onClick={() => setConfirm('apply')} className={btnPrimary}>
+                    {diffs.length ? tr('Terapkan ke stok', 'Apply to stock') : tr('Simpan hasil', 'Save count')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await save()) {
+                        onToast(tr('Hasil hitung tersimpan. Owner yang menerapkan ke stok.', 'Count saved. The owner applies it to stock.'))
+                        onBack()
+                      }
+                    }}
+                    className={btnPrimary}
+                  >
+                    {tr('Selesai, serahkan ke owner', 'Done, hand to owner')}
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -793,13 +805,10 @@ const OpnameDetail: React.FC<{ opname: StockOpname; isOwner: boolean; lang: Lang
 
   return (
     <div>
-      <button type="button" onClick={onBack} className={backLink}>
-        <ArrowLeft size={15} />
-        {tr('Stok opname', 'Stock count')}
-      </button>
+      <BackLink onClick={onBack}>{tr('Stok opname', 'Stock count')}</BackLink>
       <div className="mb-4">
         <h1 className={`${h1} font-mono`}>{o.opname_no}</h1>
-        <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+        <p className={pageSubtitleCls}>
           {fmtDate(o.opname_date, lang)} · {tr('diterapkan oleh', 'applied by')} {o.created_by}
           {o.notes && ` · ${o.notes}`}
         </p>

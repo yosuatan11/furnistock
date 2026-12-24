@@ -48,6 +48,7 @@ func NewRouter(s store.Store) http.Handler {
 
 			r.Get("/users", h.listUsers)
 			r.Post("/users", h.createUser)
+			r.Put("/users/{id}", h.updateUser)
 			r.Delete("/users/{id}", h.deleteUser)
 
 			// Phase 2: Categories, Products, Variants & Stock Movements
@@ -145,6 +146,7 @@ func writeErr(w http.ResponseWriter, err error) {
 		errors.Is(err, store.ErrDuplicateUser),
 		errors.Is(err, store.ErrCategoryInUse),
 		errors.Is(err, store.ErrVariantInUse),
+		errors.Is(err, store.ErrLastOwner),
 		errors.Is(err, store.ErrInvalidInput):
 		log.Printf("err 400 %s", err.Error())
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})

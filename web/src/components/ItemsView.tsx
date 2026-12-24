@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Eye,
   ClipboardList,
   FileSpreadsheet,
   History,
@@ -26,6 +27,11 @@ import { EmptyState } from './ui/EmptyState'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 import { ActionMenu } from './ui/ActionMenu'
+import { IconButton } from './ui/IconButton'
+import { ActionSheet } from './ui/ActionSheet'
+import { Segmented } from './ui/Segmented'
+import { PageActions, detailHeaderCls } from './ui/PageActions'
+import { ActionTh, RowActions, mobileRowCls, rowCls, rowLinkCls, tableCls, theadRowCls } from './ui/Table'
 import { AddVariantModal } from './AddVariantModal'
 import {
   ComboTable,
@@ -47,6 +53,7 @@ import {
 } from './VariantOptions'
 import { Field, Modal, MoneyInput, QtyInput, btnPrimary, btnSecondary, inputCls } from './ui/Modal'
 import { Select } from './ui/Select'
+import { BackLink, chipCls, pageHeaderCls, pageSubtitleCls, pageTitleCls, type ChipTone } from './ui/primitives'
 
 interface ItemsViewProps {
   products: Product[]
@@ -72,11 +79,7 @@ type StockFilter = 'all' | 'low' | 'out'
 type Status = 'out' | 'low' | 'ok'
 
 const statusOf = (stock: number): Status => (stock <= 0 ? 'out' : stock <= LOW ? 'low' : 'ok')
-const statusChip: Record<Status, string> = {
-  out: 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]',
-  low: 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]',
-  ok: 'border-[#BBF7D0] bg-[#ECFDF3] text-[#15803D]',
-}
+const statusTone: Record<Status, ChipTone> = { out: 'danger', low: 'warn', ok: 'success' }
 
 /** Per-product rollup shown in the list. */
 interface Summary {
@@ -134,6 +137,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     v: ProductVariant
     p: Product
   } | null>(null)
+  const [sheetVariant, setSheetVariant] = useState<ProductVariant | null>(null)
   const [archiveTarget, setArchiveTarget] = useState<{
     v: ProductVariant
     p: Product
@@ -270,12 +274,13 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   /** "160×200" → "160", "Full set" → "FS": short code parts per option value. */
   const valueCode = (v: string) => /^\d+/.exec(v.trim())?.[0] ?? abbr(v, 3)
   /** Most common code stem among existing variants, e.g. SPR-RYD-100K, SPR-RYD-160F → "SPR-RYD". */
-  const sharedPrefix = (codes: string[]) => {
+  /** Most common code stem once one segment per option is dropped (SPR-KUA-180-FS with 2 options → SPR-KUA). */
+  const sharedPrefix = (codes: string[], tail = 1) => {
     const counts = new Map<string, number>()
     for (const c of codes) {
       const parts = c.toUpperCase().split('-')
-      if (parts.length < 2) continue
-      const stem = parts.slice(0, -1).join('-')
+      if (parts.length <= tail) continue
+      const stem = parts.slice(0, -tail).join('-')
       counts.set(stem, (counts.get(stem) ?? 0) + 1)
     }
     let best = ''
@@ -312,7 +317,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     if (!productForm || !useCombos) return
     const cat = formParent ? formParent.category : fCat
     const name = formParent ? formParent.name : fName
-    const prefix = formParent && formParent.variants.length > 1 ? sharedPrefix(formParent.variants.map((v) => v.code)) : ''
+    const prefix = formParent && formParent.variants.length > 1 ? sharedPrefix(formParent.variants.map((v) => v.code), Math.max(1, formParent.options?.length ?? 0)) : ''
     setFRows((prev) => {
       const next: Record<string, ComboRow> = {}
       const taken = new Set(allCodes)
@@ -415,7 +420,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
 
   useEffect(() => {
     if (!optsTarget) return
-    const prefix = optsTarget.variants.length > 1 ? sharedPrefix(optsTarget.variants.map((v) => v.code)) : ''
+    const prefix = optsTarget.variants.length > 1 ? sharedPrefix(optsTarget.variants.map((v) => v.code), Math.max(1, optsTarget.options?.length ?? 0)) : ''
     // A value typed in this dialog (no original) marks a combination the user most likely wants to sell.
     const fresh = oUsed.map((o) => new Set(o.values.filter((v) => o.from === null || v.orig === null).map((v) => v.text.trim().toLowerCase())))
     setORows((prev) => {
@@ -788,9 +793,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
     low: tr('Menipis', 'Low'),
     ok: tr('Aman', 'OK'),
   }
-  const chip = (s: Status, text?: string) => (
-    <span className={`inline-flex px-1.5 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${statusChip[s]}`}>{text ?? statusLabel[s]}</span>
-  )
+  const chip = (s: Status, text?: string) => <span className={chipCls(statusTone[s])}>{text ?? statusLabel[s]}</span>
   const summaryChip = (sm: Summary) => {
     if (sm.product.variants.length === 1) return chip(sm.worst)
     if (sm.outCount) return chip('out', tr(`${sm.outCount} varian habis`, `${sm.outCount} out`))
@@ -800,15 +803,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
   const priceRange = (sm: Summary) => (sm.minSell === sm.maxSell ? rp(sm.minSell) : `${rp(sm.minSell)} – ${rp(sm.maxSell)}`)
   const variantLabel = (v: ProductVariant) => (isStandard(v.variant_name) ? null : v.variant_name)
 
-  const variantMenu = (v: ProductVariant, p: Product) => (
-    <ActionMenu
-      label={tr(`Aksi untuk ${v.code}`, `Actions for ${v.code}`)}
-      items={[
-        {
-          label: tr('Edit varian & harga', 'Edit variant & price'),
-          icon: <Pencil size={15} />,
-          onSelect: () => openEditVariant(v, p),
-        },
+  const variantMenuItems = (v: ProductVariant, p: Product) => [
         {
           label: tr('Kartu stok', 'Stock card'),
           icon: <ClipboardList size={15} />,
@@ -821,8 +816,39 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
           hidden: !isOwner,
           onSelect: () => setArchiveTarget({ v, p }),
         },
-      ]}
-    />
+  ]
+  const variantMenu = (v: ProductVariant, p: Product) => (
+    <ActionMenu label={tr(`Aksi untuk ${v.code}`, `Actions for ${v.code}`)} items={variantMenuItems(v, p)} />
+  )
+
+  const variantActions = (v: ProductVariant, p: Product) => (
+    <>
+      <IconButton label={tr('Edit varian & harga', 'Edit variant & price')} onClick={() => openEditVariant(v, p)}>
+        <Pencil size={15} />
+      </IconButton>
+      {variantMenu(v, p)}
+    </>
+  )
+
+  const productActions = (p: Product, single: ProductVariant | null) => (
+    <>
+      <IconButton label={tr('Edit data barang', 'Edit item')} onClick={() => openEditProduct(p)}>
+        <Pencil size={15} />
+      </IconButton>
+      <ActionMenu
+        label={tr(`Aksi untuk ${p.name}`, `Actions for ${p.name}`)}
+        items={[
+          { label: tr('Lihat detail & varian', 'View details & variants'), icon: <Eye size={15} />, onSelect: () => openDetail(p) },
+          {
+            label: tr('Arsipkan', 'Archive'),
+            icon: <Archive size={15} />,
+            danger: true,
+            hidden: !single || !isOwner,
+            onSelect: () => single && setArchiveTarget({ v: single, p }),
+          },
+        ]}
+      />
+    </>
   )
 
   const empty =
@@ -984,10 +1010,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
         <>
           {/* Header */}
           {products.length > 0 && <MobileFab icon={Plus} label={t.items_add} onClick={openNewProduct} />}
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div className={pageHeaderCls}>
             <div>
-              <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{t.title_items}</h1>
-              <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">{t.items_subtitle}</p>
+              <h1 className={pageTitleCls}>{t.title_items}</h1>
+              <p className={pageSubtitleCls}>{t.items_subtitle}</p>
             </div>
             <div className="flex gap-2 w-full sm:w-auto">
               <a
@@ -995,10 +1021,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 onClick={() => onToast(tr('File Excel sedang diunduh...', 'Downloading Excel file...'))}
                 aria-label={t.items_export}
                 title={t.items_export}
-                className={`${btnSecondary} no-underline max-sm:w-10 max-sm:px-0 max-sm:justify-center`}
+                className={`${btnSecondary} no-underline max-sm:flex-1 max-sm:justify-center`}
               >
                 <FileSpreadsheet size={15} className="text-[#16A34A]" />
-                <span className="max-sm:hidden">{t.items_export}</span>
+                {t.items_export}
               </a>
               <button
                 type="button"
@@ -1010,10 +1036,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 }}
                 aria-label={t.items_manage_cat}
                 title={t.items_manage_cat}
-                className={`${btnSecondary} max-sm:w-10 max-sm:px-0 max-sm:justify-center`}
+                className={`${btnSecondary} max-sm:flex-1 max-sm:justify-center`}
               >
                 <Tags size={15} />
-                <span className="max-sm:hidden">{t.items_manage_cat}</span>
+                {t.items_manage_cat}
               </button>
               <button type="button" onClick={openNewProduct} className={`${btnPrimary} max-md:hidden`}>
                 <Plus size={16} />
@@ -1058,26 +1084,16 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     className="w-full sm:w-[180px]"
                     options={[{ value: 'all', label: t.items_all_cat }, ...categories.map((c) => ({ value: c.name, label: c.name }))]}
                   />
-                  <div role="radiogroup" aria-label={tr('Status stok', 'Stock status')} className="inline-flex p-1 rounded-xl bg-[#F3F5F7] w-fit">
-                    {(
-                      [
-                        ['all', tr('Semua', 'All'), null],
-                        ['low', tr('Menipis', 'Low'), counts.low],
-                        ['out', tr('Habis', 'Out'), counts.out],
-                      ] as Array<[StockFilter, string, number | null]>
-                    ).map(([key, label, n]) => (
-                      <button key={key} type="button" role="radio" aria-checked={stockFilter === key} onClick={() => setStockFilter(key)} className={segBtn(stockFilter === key)}>
-                        {label}
-                        {n !== null && n > 0 && (
-                          <span
-                            className={`min-w-5 h-5 px-1 rounded-md text-[11px] font-semibold grid place-items-center tabular ${key === 'out' ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#FEF3C7] text-[#B45309]'}`}
-                          >
-                            {n}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                  <Segmented
+                    label={tr('Status stok', 'Stock status')}
+                    value={stockFilter}
+                    onChange={setStockFilter}
+                    items={[
+                      { key: 'all', label: tr('Semua', 'All') },
+                      { key: 'low', label: tr('Menipis', 'Low'), count: counts.low, tone: 'warn', hideZero: true },
+                      { key: 'out', label: tr('Habis', 'Out'), count: counts.out, tone: 'danger', hideZero: true },
+                    ]}
+                  />
                   {filtersActive && (
                     <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 h-8 px-2 text-[12.5px] font-medium text-[#1769AA] cursor-pointer w-fit">
                       <X size={14} />
@@ -1135,17 +1151,15 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <>
                 {/* Desktop: one row per product */}
                 <div className="hidden lg:block overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-[13px]">
+                  <table className={tableCls}>
                     <thead>
-                      <tr className="bg-[#F3F5F7] border-b border-[#E3E8EE] text-[12.5px] font-medium text-[#414D5A]">
-                        <th className="py-3 pl-5 pr-3">{tr('Barang', 'Item')}</th>
-                        <th className="py-3 px-3">{tr('Kode / Varian', 'Code / Variants')}</th>
-                        <th className="py-3 px-3 text-right">{tr('Harga jual', 'Price')}</th>
-                        <th className="py-3 px-3 text-right">{tr('Stok', 'Stock')}</th>
-                        <th className="py-3 px-3">{tr('Status', 'Status')}</th>
-                        <th className="py-3 pl-3 pr-5 text-right">
-                          <span className="sr-only">{tr('Aksi', 'Actions')}</span>
-                        </th>
+                      <tr className={theadRowCls}>
+                        <th className="py-2.5 pl-5 pr-3">{tr('Barang', 'Item')}</th>
+                        <th className="py-2.5 px-3">{tr('Kode / Varian', 'Code / Variants')}</th>
+                        <th className="py-2.5 px-3 text-right">{tr('Harga jual', 'Price')}</th>
+                        <th className="py-2.5 px-3 text-right">{tr('Stok', 'Stock')}</th>
+                        <th className="py-2.5 px-3">{tr('Status', 'Status')}</th>
+                        <ActionTh label={tr('Aksi', 'Actions')} />
                       </tr>
                     </thead>
                     <tbody>
@@ -1153,7 +1167,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                         const p = sm.product
                         const single = p.variants.length === 1 ? p.variants[0] : null
                         return (
-                          <tr key={p.id} onClick={() => openDetail(p, sm.matchedCode)} className="group border-b border-[#E3E8EE] last:border-0 hover:bg-[#F8FAFC] cursor-pointer">
+                          <tr key={p.id} onClick={() => openDetail(p, sm.matchedCode)} className={rowLinkCls}>
                             <td className="py-3 pl-5 pr-3">
                               <button
                                 type="button"
@@ -1187,9 +1201,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               <span className="font-semibold text-[#16202A]">{sm.total}</span> <span className="text-[12px] text-[#556270]">{p.unit}</span>
                             </td>
                             <td className="py-3 px-3">{summaryChip(sm)}</td>
-                            <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
-                              <ChevronRight size={18} className="inline-block text-[#A4AFBB] group-hover:text-[#1769AA] transition-colors" aria-hidden="true" />
-                            </td>
+                            <RowActions>{productActions(p, single)}</RowActions>
                           </tr>
                         )
                       })}
@@ -1198,7 +1210,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 </div>
 
                 {/* Phone & tablet: one card per product */}
-                <ul className="lg:hidden list-none m-0 p-0 divide-y divide-[#E3E8EE] md:divide-y-0 md:grid md:grid-cols-2 md:gap-3 md:p-4">
+                <ul className="lg:hidden list-none m-0 p-0 divide-y divide-[#EEF1F4] md:divide-y-0 md:grid md:grid-cols-2 md:gap-3 md:p-4">
                   {summaries.map((sm) => {
                     const p = sm.product
                     const single = p.variants.length === 1 ? p.variants[0] : null
@@ -1214,9 +1226,9 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               openDetail(p, sm.matchedCode)
                             }
                           }}
-                          className="p-4 flex flex-col gap-2.5 cursor-pointer hover:bg-[#F8FAFC] md:rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
+                          className="px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-[#F8FAFC] md:rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1769AA]"
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0 flex flex-col gap-2">
                             <div className="min-w-0">
                               <div className="text-[14.5px] font-semibold text-[#16202A]">
                                 {p.name}
@@ -1228,9 +1240,6 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                                 {single ? <span className="font-mono">{single.code}</span> : tr(`${p.variants.length} varian`, `${p.variants.length} variants`)}
                               </div>
                             </div>
-                            <ChevronRight size={18} className="text-[#A4AFBB] shrink-0 mt-0.5" />
-                          </div>
-                          <div className="flex items-end justify-between gap-2">
                             <div className="text-[12.5px] tabular">
                               <div className="font-semibold text-[#16202A]">{priceRange(sm)}</div>
                               <div className="flex items-center gap-2 mt-1">
@@ -1241,6 +1250,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               </div>
                             </div>
                           </div>
+                          <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
                         </div>
                       </li>
                     )
@@ -1255,33 +1265,21 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       {/* ===== Item detail page ===== */}
       {detail && detailTotals && (
         <div>
-          <button
-            type="button"
-            onClick={closeDetail}
-            className="inline-flex items-center gap-1.5 h-8 -ml-1 px-1 mb-1 rounded-md text-[13px] font-medium text-[#556270] hover:text-[#1769AA] cursor-pointer"
-          >
-            <ArrowLeft size={16} />
-            {tr('Daftar barang', 'All items')}
-          </button>
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <BackLink onClick={closeDetail}>{tr('Daftar barang', 'All items')}</BackLink>
+          <div className={detailHeaderCls}>
             <div className="min-w-0">
-              <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{detail.name}</h1>
-              <p className="text-[13px] text-[#556270] m-0 mt-0.5">
+              <h1 className={pageTitleCls}>{detail.name}</h1>
+              <p className={pageSubtitleCls}>
                 {detail.category}
                 {detail.brand ? ` · ${detail.brand}` : ''} · {tr('satuan', 'unit')} {detail.unit}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => openEditProduct(detail)} className={btnSecondary}>
-                <Pencil size={15} />
-                {tr('Edit data barang', 'Edit item')}
-              </button>
-              {/* One way to add variants for every item: values in, rows out. */}
-              <button type="button" onClick={() => setAddingFor(detail.id)} disabled={addingFor === detail.id} className={btnPrimary}>
-                <Plus size={16} />
-                {tr('Tambah varian', 'Add variant')}
-              </button>
-            </div>
+            {/* One way to add variants for every item: values in, rows out. */}
+            <PageActions
+              menuLabel={tr(`Aksi untuk ${detail.name}`, `Actions for ${detail.name}`)}
+              primary={{ label: tr('Tambah varian', 'Add variant'), icon: Plus, onClick: () => setAddingFor(detail.id) }}
+              secondary={[{ label: tr('Edit data barang', 'Edit item'), icon: <Pencil size={15} />, onSelect: () => openEditProduct(detail) }]}
+            />
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
@@ -1372,26 +1370,16 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                       />
                     </div>
                   )}
-                  <div role="radiogroup" aria-label={tr('Status stok', 'Stock status')} className="inline-flex p-1 rounded-xl bg-[#F3F5F7] w-fit">
-                    {(
-                      [
-                        ['all', tr('Semua', 'All'), null],
-                        ['low', tr('Menipis', 'Low'), detailCounts.low],
-                        ['out', tr('Habis', 'Out'), detailCounts.out],
-                      ] as Array<[StockFilter, string, number | null]>
-                    ).map(([key, label, n]) => (
-                      <button key={key} type="button" role="radio" aria-checked={vFilter === key} onClick={() => setVFilter(key)} className={segBtn(vFilter === key)}>
-                        {label}
-                        {n !== null && n > 0 && (
-                          <span
-                            className={`min-w-5 h-5 px-1 rounded-md text-[11px] font-semibold grid place-items-center tabular ${key === 'out' ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#FEF3C7] text-[#B45309]'}`}
-                          >
-                            {n}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                  <Segmented
+                    label={tr('Status stok', 'Stock status')}
+                    value={vFilter}
+                    onChange={setVFilter}
+                    items={[
+                      { key: 'all', label: tr('Semua', 'All') },
+                      { key: 'low', label: tr('Menipis', 'Low'), count: detailCounts.low, tone: 'warn', hideZero: true },
+                      { key: 'out', label: tr('Habis', 'Out'), count: detailCounts.out, tone: 'danger', hideZero: true },
+                    ]}
+                  />
                 </div>
               )}
             </div>
@@ -1415,33 +1403,31 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               <>
                 {/* Desktop table */}
                 <div className="hidden lg:block overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-[13px]">
+                  <table className={tableCls}>
                     <thead>
-                      <tr className="bg-[#F3F5F7] border-b border-[#E3E8EE] text-[12.5px] font-medium text-[#414D5A]">
+                      <tr className={theadRowCls}>
                         {hasOptions(detail) ? (
                           (detail.options ?? []).map((o, i) => (
-                            <th key={o.name} className={`py-3 ${i === 0 ? 'pl-5' : 'pl-3'} pr-3`}>
+                            <th key={o.name} className={`py-2.5 ${i === 0 ? 'pl-5' : 'pl-3'} pr-3`}>
                               {o.name}
                             </th>
                           ))
                         ) : (
-                          <th className="py-3 pl-5 pr-3">{tr('Varian', 'Variant')}</th>
+                          <th className="py-2.5 pl-5 pr-3">{tr('Varian', 'Variant')}</th>
                         )}
-                        <th className="py-3 px-3">{tr('Kode', 'Code')}</th>
-                        {isOwner && <th className="py-3 px-3 text-right">{tr('Modal', 'Cost')}</th>}
-                        <th className="py-3 px-3 text-right">{tr('Harga jual', 'Price')}</th>
-                        <th className="py-3 px-3 text-right">{tr('Stok', 'Stock')}</th>
-                        <th className="py-3 px-3">{tr('Status', 'Status')}</th>
-                        <th className="py-3 pl-3 pr-5 text-right">
-                          <span className="sr-only">{tr('Aksi', 'Actions')}</span>
-                        </th>
+                        <th className="py-2.5 px-3">{tr('Kode', 'Code')}</th>
+                        {isOwner && <th className="py-2.5 px-3 text-right">{tr('Modal', 'Cost')}</th>}
+                        <th className="py-2.5 px-3 text-right">{tr('Harga jual', 'Price')}</th>
+                        <th className="py-2.5 px-3 text-right">{tr('Stok', 'Stock')}</th>
+                        <th className="py-2.5 px-3">{tr('Status', 'Status')}</th>
+                        <ActionTh label={tr('Aksi', 'Actions')} />
                       </tr>
                     </thead>
                     <tbody>
                       {detailVariants.map((v) => {
                         const hl = highlightCode === v.code.toUpperCase()
                         return (
-                          <tr key={v.id} className={`border-b border-[#E3E8EE] last:border-0 ${hl ? 'bg-[#F3F8FC]' : 'hover:bg-[#F8FAFC]'}`}>
+                          <tr key={v.id} className={`${rowCls} ${hl ? 'bg-[#F3F8FC]' : 'hover:bg-[#F8FAFC]'}`}>
                             {hasOptions(detail) ? (
                               (detail.options ?? []).map((o, i) => (
                                 <td key={o.name} className={`py-3 ${i === 0 ? 'pl-5 font-semibold text-[#16202A]' : 'pl-3 text-[#16202A]'} pr-3 whitespace-nowrap`}>
@@ -1470,7 +1456,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               <span className="font-semibold text-[#16202A]">{v.current_stock}</span> <span className="text-[12px] text-[#556270]">{detail.unit}</span>
                             </td>
                             <td className="py-3 px-3">{chip(statusOf(v.current_stock))}</td>
-                            <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">{variantMenu(v, detail)}</td>
+                            <RowActions>{variantActions(v, detail)}</RowActions>
                           </tr>
                         )
                       })}
@@ -1483,7 +1469,9 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                   {detailVariants.map((v) => {
                     const hl = highlightCode === v.code.toUpperCase()
                     return (
-                      <li key={v.id} className={`px-4 py-3 ${hl ? 'bg-[#F3F8FC]' : ''}`}>
+                      <li key={v.id} className={hl ? 'bg-[#F3F8FC]' : ''}>
+                        <button type="button" onClick={() => setSheetVariant(v)} className={mobileRowCls}>
+                        <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -1510,8 +1498,10 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                               </div>
                             )}
                           </div>
-                          {variantMenu(v, detail)}
                         </div>
+                        </div>
+                        <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
+                        </button>
                       </li>
                     )
                   })}
@@ -1519,6 +1509,20 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               </>
             )}
           </section>
+          <ActionSheet
+            open={Boolean(sheetVariant)}
+            title={sheetVariant ? (variantLabel(sheetVariant) ?? tr('Standar', 'Standard')) : ''}
+            subtitle={sheetVariant?.code}
+            items={
+              sheetVariant
+                ? [
+                    { label: tr('Edit varian & harga', 'Edit variant & price'), icon: <Pencil size={15} />, onSelect: () => openEditVariant(sheetVariant, detail) },
+                    ...variantMenuItems(sheetVariant, detail),
+                  ]
+                : []
+            }
+            onClose={() => setSheetVariant(null)}
+          />
           <AddVariantModal
             open={addingFor === detail.id}
             product={detail}
@@ -1623,7 +1627,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
       <Modal
         open={Boolean(productForm)}
         onClose={() => setProductForm(null)}
-        size={useCombos ? 'lg' : 'md'}
+        size={useCombos ? 'xl' : 'md'}
         title={parentLabel ? tr('Tambah varian', 'Add Variant') : tr('Tambah barang', 'Add Item')}
         subtitle={parentLabel ? `${parentLabel.name} · ${parentLabel.category}` : tr('Kolom bertanda * wajib diisi.', 'Fields marked * are required.')}
         footer={saveFooter(
@@ -1637,15 +1641,20 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
             <>
               {sectionTitle(tr('Data barang', 'Item details'))}
               {productFields(true)}
-              {sectionTitle(tr('Varian & harga', 'Variants & prices'))}
-              <div role="radiogroup" aria-label={tr('Varian barang', 'Variants')} className="grid grid-cols-2 p-1 rounded-xl bg-[#F3F5F7]">
-                <button type="button" role="radio" aria-checked={!fHasOpts} onClick={() => setFHasOpts(false)} className={`${segBtn(!fHasOpts)} justify-center`}>
-                  {tr('Satu varian', 'Single variant')}
-                </button>
-                <button type="button" role="radio" aria-checked={fHasOpts} onClick={() => setFHasOpts(true)} className={`${segBtn(fHasOpts)} justify-center`}>
-                  {tr('Punya variasi', 'Has variations')}
-                </button>
-              </div>
+              {fHasOpts ? (
+                <div className="flex items-center justify-between gap-2">
+                  {sectionTitle(tr('Variasi', 'Variations'))}
+                  <button
+                    type="button"
+                    onClick={() => setFHasOpts(false)}
+                    className="text-[12.5px] font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                  >
+                    {tr('Hapus variasi', 'Remove variations')}
+                  </button>
+                </div>
+              ) : (
+                sectionTitle(tr('Harga & stok', 'Price & stock'))
+              )}
               {fHasOpts && (
                 <>
                   <p className="m-0 -mt-1 text-[12px] text-[#556270]">
@@ -1721,11 +1730,8 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field
-                  label={parentLabel ? tr('Nama varian baru', 'New variant name') : tr('Nama varian', 'Variant name')}
-                  required={Boolean(parentLabel)}
-                  hint={parentLabel ? undefined : tr('Kosongkan jika hanya satu varian.', 'Leave empty if there is only one.')}
-                >
+                {parentLabel && (
+                <Field label={tr('Nama varian baru', 'New variant name')} required>
                   {(id) => (
                     <input
                       id={id}
@@ -1739,6 +1745,7 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                     />
                   )}
                 </Field>
+                )}
                 <Field
                   label={tr('Kode barang', 'Item code')}
                   required
@@ -1774,6 +1781,26 @@ export const ItemsView: React.FC<ItemsViewProps> = ({
                 <div className={`text-[12px] tabular ${fSell > fCost ? 'text-[#15803D]' : 'text-[#B91C1C]'}`}>
                   {tr('Margin', 'Margin')} {rp(fSell - fCost)} ({Math.round(((fSell - fCost) / fSell) * 100)}%)
                 </div>
+              )}
+              {!parentLabel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFHasOpts(true)
+                    if (fOpts.length === 0) setFOpts([{ key: newKey(), name: '', values: [], from: null }])
+                  }}
+                  className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl border border-dashed border-[#C5CED8] bg-white hover:bg-[#F8FAFC] hover:border-[#1769AA] text-left cursor-pointer"
+                >
+                  <span className="w-8 h-8 shrink-0 rounded-lg bg-[#E3EFF8] text-[#1769AA] grid place-items-center">
+                    <Layers size={16} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-[#1769AA]">{tr('Tambah variasi', 'Add variations')}</span>
+                    <span className="block text-[12px] text-[#556270]">
+                      {tr('Ada beberapa ukuran, warna, atau tipe? Harga & stok diisi per varian.', 'Several sizes, colours or types? Price and stock go per variant.')}
+                    </span>
+                  </span>
+                </button>
               )}
             </>
           )}

@@ -1,14 +1,18 @@
 import React, { useState } from 'react'
-import { Eye, EyeOff, Trash2, UserPlus } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, KeyRound, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { api, type User } from '../api'
 import { MobileFab } from './ui/MobileFab'
 import type { Lang } from '../i18n'
 import { Field, Modal, btnPrimary, btnSecondary, inputCls } from './ui/Modal'
+import { ActionMenu } from './ui/ActionMenu'
+import { IconButton } from './ui/IconButton'
+import { ActionTh, RowActions, mobileRowCls, rowHoverCls, tableCls, theadRowCls } from './ui/Table'
+import { ActionSheet } from './ui/ActionSheet'
+import { cardCls, chipCls, pageHeaderCls, pageSubtitleCls, pageTitleCls } from './ui/primitives'
 
 /** Store accounts: a list, with adding behind a button like the other pages. */
 
-const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
-const chip = 'inline-flex items-center h-5 px-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap'
+const card = cardCls
 const empty = { username: '', display_name: '', role: 'staff' as 'staff' | 'owner', password: '' }
 
 export const StaffView: React.FC<{
@@ -17,10 +21,15 @@ export const StaffView: React.FC<{
   lang: Lang
   onChanged: (list: User[]) => void
   onDelete: (u: User) => void
+  onChangeOwnPassword: () => void
   onToast: (msg: string) => void
-}> = ({ staff, currentUserId, lang, onChanged, onDelete, onToast }) => {
+}> = ({ staff, currentUserId, lang, onChanged, onDelete, onChangeOwnPassword, onToast }) => {
   const tr = (id: string, en: string) => (lang === 'id' ? id : en)
   const [open, setOpen] = useState(false)
+  /** null: adding a new account; a user: editing that one. */
+  const [editing, setEditing] = useState<User | null>(null)
+  const isSelf = editing?.id === currentUserId
+  const [sheetUser, setSheetUser] = useState<User | null>(null)
   const [form, setForm] = useState(empty)
   const [showPw, setShowPw] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -28,12 +37,47 @@ export const StaffView: React.FC<{
   const owners = staff.filter((s) => s.role === 'owner').length
 
   const openAdd = () => {
+    setEditing(null)
     setForm(empty)
     setShowPw(false)
     setErr('')
     setOpen(true)
   }
+  const openEdit = (u: User) => {
+    setEditing(u)
+    setForm({ username: u.username, display_name: u.display_name, role: u.role === 'owner' ? 'owner' : 'staff', password: '' })
+    setShowPw(false)
+    setErr('')
+    setOpen(true)
+  }
+  const saveEdit = async (u: User) => {
+    if (!form.display_name.trim()) {
+      setErr(tr('Nama wajib diisi', 'Name is required'))
+      return
+    }
+    if (form.password && form.password.length < 6) {
+      setErr(tr('Password baru minimal 6 karakter', 'New password needs at least 6 characters'))
+      return
+    }
+    setSaving(true)
+    setErr('')
+    try {
+      await api.updateUser(u.id, { display_name: form.display_name.trim(), role: form.role, password: form.password })
+      onChanged(await api.listUsers())
+      onToast(
+        form.password
+          ? tr(`Akun ${form.display_name.trim()} disimpan, password baru berlaku`, `${form.display_name.trim()} saved with the new password`)
+          : tr(`Akun ${form.display_name.trim()} disimpan`, `${form.display_name.trim()} saved`),
+      )
+      setOpen(false)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : tr('Gagal menyimpan akun', 'Failed to save account'))
+    } finally {
+      setSaving(false)
+    }
+  }
   const save = async () => {
+    if (editing) return saveEdit(editing)
     if (!form.display_name.trim() || !form.username.trim() || !form.password) {
       setErr(tr('Nama, username, dan password wajib diisi', 'Name, username and password are required'))
       return
@@ -54,34 +98,36 @@ export const StaffView: React.FC<{
 
   const roleChip = (u: User) =>
     u.role === 'owner' ? (
-      <span className={`${chip} bg-[#E3EFF8] text-[#125A93]`}>Owner</span>
+      <span className={chipCls('info')}>Owner</span>
     ) : (
-      <span className={`${chip} bg-[#F3F5F7] text-[#414D5A]`}>{tr('Kasir', 'Cashier')}</span>
+      <span className={chipCls('neutral')}>{tr('Kasir', 'Cashier')}</span>
     )
   const avatar = (u: User) => (
     <span className="w-8 h-8 rounded-full bg-[#E3EFF8] text-[#125A93] grid place-items-center text-[11.5px] font-bold shrink-0">{u.display_name.slice(0, 2).toUpperCase()}</span>
   )
-  const delBtn = (u: User) =>
-    u.id === currentUserId ? (
-      <span className="text-[11.5px] text-[#8A96A3]">{tr('Anda', 'You')}</span>
-    ) : (
-      <button
-        type="button"
-        onClick={() => onDelete(u)}
-        aria-label={tr(`Hapus ${u.display_name}`, `Delete ${u.display_name}`)}
-        className="w-8 h-8 inline-grid place-items-center rounded-lg text-[#556270] hover:bg-[#FEF2F2] hover:text-[#B91C1C] cursor-pointer"
-      >
-        <Trash2 size={15} />
-      </button>
-    )
+  const menuItems = (u: User) => {
+    const self = u.id === currentUserId
+    return [
+      { label: tr('Ganti password saya', 'Change my password'), icon: <KeyRound size={15} />, hidden: !self, onSelect: onChangeOwnPassword },
+      { label: tr('Hapus staf', 'Delete staff'), icon: <Trash2 size={15} />, danger: true, hidden: self, onSelect: () => onDelete(u) },
+    ]
+  }
+  const actions = (u: User) => (
+    <>
+      <IconButton label={tr('Edit akun', 'Edit account')} onClick={() => openEdit(u)}>
+        <Pencil size={15} />
+      </IconButton>
+      <ActionMenu label={tr(`Aksi untuk ${u.display_name}`, `Actions for ${u.display_name}`)} items={menuItems(u)} />
+    </>
+  )
 
   return (
     <div>
       <MobileFab icon={UserPlus} label={tr('Tambah staf', 'Add staff')} onClick={openAdd} />
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div className={pageHeaderCls}>
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{tr('Staf', 'Staff')}</h1>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <h1 className={pageTitleCls}>{tr('Staf', 'Staff')}</h1>
+          <p className={pageSubtitleCls}>
             {staff.length} {tr('akun', 'accounts')} · {owners} owner · {staff.length - owners} {tr('kasir', 'cashiers')}
           </p>
         </div>
@@ -92,19 +138,19 @@ export const StaffView: React.FC<{
       </div>
 
       <section className={card}>
-        <table className="hidden md:table w-full text-[13px]">
+        <table className={`hidden md:table ${tableCls}`}>
           <thead>
-            <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
-              <th className="py-2.5 pl-5 pr-3 font-medium rounded-tl-2xl">{tr('Nama', 'Name')}</th>
+            <tr className={theadRowCls}>
+              <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Nama', 'Name')}</th>
               <th className="py-2.5 px-3 font-medium">Username</th>
               <th className="py-2.5 px-3 font-medium">{tr('Peran', 'Role')}</th>
               <th className="py-2.5 px-3 font-medium">{tr('Bisa akses', 'Access')}</th>
-              <th className="py-2.5 pl-3 pr-5 w-[64px] rounded-tr-2xl" aria-label={tr('Aksi', 'Action')} />
+              <ActionTh label={tr('Aksi', 'Action')} />
             </tr>
           </thead>
           <tbody>
             {staff.map((u) => (
-              <tr key={u.id} className="border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC]">
+              <tr key={u.id} className={rowHoverCls}>
                 <td className="py-3 pl-5 pr-3">
                   <span className="flex items-center gap-2.5">
                     {avatar(u)}
@@ -118,38 +164,52 @@ export const StaffView: React.FC<{
                     ? tr('Semua menu, termasuk modal & laba', 'Everything, including cost and profit')
                     : tr('Semua menu kecuali Staf; modal & laba disembunyikan', 'All but Staff; cost and profit hidden')}
                 </td>
-                <td className="py-3 pl-3 pr-5 text-right">{delBtn(u)}</td>
+                <RowActions>{actions(u)}</RowActions>
               </tr>
             ))}
           </tbody>
         </table>
         <ul className="md:hidden list-none m-0 p-0">
           {staff.map((u) => (
-            <li key={u.id} className="px-4 py-3 border-b border-[#EEF1F4] last:border-b-0 flex items-center gap-3">
+            <li key={u.id} className="border-b border-[#EEF1F4] last:border-b-0">
+              <button type="button" onClick={() => setSheetUser(u)} className={mobileRowCls}>
               {avatar(u)}
               <span className="flex-1 min-w-0">
                 <span className="block text-[13.5px] font-medium text-[#16202A] truncate">{u.display_name}</span>
                 <span className="block text-[11.5px] text-[#556270]">@{u.username}</span>
               </span>
               {roleChip(u)}
-              {delBtn(u)}
+              <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>
       </section>
 
+      <ActionSheet
+        open={Boolean(sheetUser)}
+        title={sheetUser?.display_name ?? ''}
+        subtitle={sheetUser ? `@${sheetUser.username}` : undefined}
+        items={
+          sheetUser
+            ? [{ label: tr('Edit akun', 'Edit account'), icon: <Pencil size={15} />, onSelect: () => openEdit(sheetUser) }, ...menuItems(sheetUser)]
+            : []
+        }
+        onClose={() => setSheetUser(null)}
+      />
+
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={tr('Tambah staf', 'Add staff')}
-        subtitle={tr('Buat akun untuk login ke FurniStock', 'Create a login for FurniStock')}
+        title={editing ? tr('Edit akun', 'Edit account') : tr('Tambah staf', 'Add staff')}
+        subtitle={editing ? `@${editing.username}` : tr('Buat akun untuk login ke FurniStock', 'Create a login for FurniStock')}
         footer={
           <>
             <button type="button" onClick={() => setOpen(false)} className={btnSecondary}>
               {tr('Batal', 'Cancel')}
             </button>
             <button type="button" disabled={saving} onClick={() => void save()} className={btnPrimary}>
-              {saving ? tr('Menyimpan...', 'Saving...') : tr('Tambah', 'Add')}
+              {saving ? tr('Menyimpan...', 'Saving...') : editing ? tr('Simpan', 'Save') : tr('Tambah', 'Add')}
             </button>
           </>
         }
@@ -174,6 +234,32 @@ export const StaffView: React.FC<{
               />
             )}
           </Field>
+          {editing && !isSelf && (
+            <Field label={tr('Password baru', 'New password')} hint={tr('Kosongkan jika tidak diganti. Staf ini perlu login ulang setelah diganti.', 'Leave empty to keep it. They will need to log in again.')}>
+              {(id) => (
+                <div className="relative">
+                  <input
+                    id={id}
+                    type={showPw ? 'text' : 'password'}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    autoComplete="new-password"
+                    placeholder={tr('Minimal 6 karakter', 'At least 6 characters')}
+                    className={`${inputCls} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? tr('Sembunyikan password', 'Hide password') : tr('Tampilkan password', 'Show password')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 grid place-items-center rounded-md text-[#556270] hover:text-[#16202A] cursor-pointer"
+                  >
+                    {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              )}
+            </Field>
+          )}
+          {!editing && (
           <div className="grid grid-cols-2 gap-3">
             <Field label="Username" required hint={tr('Dipakai untuk login', 'Used to log in')}>
               {(id) => (
@@ -210,6 +296,23 @@ export const StaffView: React.FC<{
               )}
             </Field>
           </div>
+          )}
+          {isSelf ? (
+            <p className="m-0 text-[12px] text-[#556270]">
+              {tr('Peran akun sendiri tidak bisa diubah. Password diganti lewat menu', 'You cannot change your own role. Change your password from')}{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  onChangeOwnPassword()
+                }}
+                className="font-medium text-[#1769AA] cursor-pointer"
+              >
+                {tr('Ganti password', 'Change password')}
+              </button>
+              .
+            </p>
+          ) : (
           <div>
             <div className="text-[12.5px] font-medium text-[#414D5A] mb-1.5">{tr('Peran', 'Role')}</div>
             <div className="grid grid-cols-2 gap-2" role="radiogroup">
@@ -238,6 +341,7 @@ export const StaffView: React.FC<{
               })}
             </div>
           </div>
+          )}
           <button type="submit" hidden />
         </form>
       </Modal>

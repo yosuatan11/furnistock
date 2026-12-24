@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, BarChart3, CircleDollarSign, Package, Packag
 import { api, rp, todayWIB, type DashboardData, type MonthlyReport, type Product, type Sale } from '../api'
 import { MoneyInput, btnPrimary, btnSecondary } from './ui/Modal'
 import { dict, type Lang } from '../i18n'
+import { cardCls, pageTitleCls } from './ui/primitives'
 
 interface DashboardViewProps {
   userName: string
@@ -203,10 +204,10 @@ function daysBetween(fromISO: string, toISO: string): number {
   return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400000))
 }
 
-const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
+const card = cardCls
 const cardHead = 'flex items-center justify-between gap-2 px-4 py-3.5 border-b border-[#E3E8EE]'
 const cardTitle = 'text-[16px] font-semibold text-[#16202A] m-0'
-const headLink = 'shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-[12px] font-semibold text-[#1769AA] bg-transparent border-0 cursor-pointer'
+const headLink = 'shrink-0 whitespace-nowrap inline-flex items-center gap-1 min-h-8 -my-1.5 px-2 -mr-2 rounded-md hover:bg-[#F3F8FC] text-[12px] font-semibold text-[#1769AA] bg-transparent border-0 cursor-pointer'
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ userName, products, sales, receivables, isOwner, lang, onNavigate, onToast }) => {
   const t = dict[lang]
@@ -359,7 +360,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ userName, products
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">
+        <h1 className={pageTitleCls}>
           {lang === 'id' ? 'Halo' : 'Hello'}, {userName.split(' ')[0]}
         </h1>
         <p className="text-[12.5px] text-[#556270] m-0 mt-1 leading-relaxed">
@@ -428,7 +429,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ userName, products
           foot: (
             <>
               {c.unitsVariants(dash?.total_stock_units ?? 0, dash?.total_product_count ?? 0)}
-              {(dash?.low_stock_count ?? 0) > 0 && <span className="text-[#B45309] font-medium"> · {c.lowSuffix(dash!.low_stock_count)}</span>}
+              {(dash?.low_stock_count ?? 0) > 0 && (
+                <>
+                  {' '}
+                  <span className="text-[#B45309] font-medium whitespace-nowrap">· {c.lowSuffix(dash!.low_stock_count)}</span>
+                </>
+              )}
             </>
           ),
           onClick: () => onNavigate('items'),
@@ -831,9 +837,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ userName, products
       {isOwner && monthly && monthly.by_category.length > 0 && (
         <div className={card}>
           <div className={cardHead}>
-            <h2 className={cardTitle}>
-              {t.dash_top_cat} ({monthly.month})
-            </h2>
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className={cardTitle}>{t.dash_top_cat}</h2>
+              <span className="px-1.5 h-5 inline-flex items-center rounded-md text-[11px] font-medium whitespace-nowrap bg-[#F3F5F7] text-[#556270]">{c.thisMonth}</span>
+            </div>
             <button type="button" onClick={() => onNavigate('reports')} className={headLink}>
               {t.dash_detail_report} <ArrowRight size={13} />
             </button>
@@ -845,7 +852,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ userName, products
                 <div className="text-[14px] font-bold text-[#1769AA] tabular mt-0.5">{rp(cat.total_sales)}</div>
                 <div className="text-xs text-[#556270] tabular">
                   {cat.qty_sold} {c.unit} ·{' '}
-                  <span className="text-[#16A34A] font-medium">
+                  <span className={`font-medium ${cat.gross_profit < 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'}`}>
                     {c.profit} {rp(cat.gross_profit)}
                   </span>
                 </div>

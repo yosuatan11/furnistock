@@ -126,6 +126,35 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, u)
 }
 
+func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
+	me := currentUser(r)
+	if me.Role != "owner" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya owner yang dapat mengubah staf"})
+		return
+	}
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id user tidak valid"})
+		return
+	}
+	var in store.UpdateUserInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "format JSON tidak valid"})
+		return
+	}
+	if id == me.ID {
+		// Your own role and password stay as they are here: the password goes through Change password, which asks for the old one.
+		in.Role = me.Role
+		in.Password = ""
+	}
+	u, err := h.store.UpdateUser(r.Context(), id, in)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
+}
+
 func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) {
 	if currentUser(r).Role != "owner" {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "hanya owner yang dapat menghapus staf"})

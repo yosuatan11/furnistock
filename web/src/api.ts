@@ -258,18 +258,10 @@ export interface CreateExpensePayload {
   payment_method: string
 }
 
-export const fmtNum = (n: number | string | null | undefined) => {
-  if (n === null || n === undefined || n === '') return ''
-  const num = typeof n === 'number' ? n : Number(String(n).replace(/[^0-9-]/g, ''))
-  return Number.isNaN(num) ? String(n) : Math.round(num).toLocaleString('id-ID')
+export const rp = (n: number) => {
+  const v = Math.round(n || 0)
+  return (v < 0 ? '-Rp' : 'Rp') + Math.abs(v).toLocaleString('id-ID')
 }
-
-export const parseNum = (raw: string) => {
-  const digits = String(raw || '').replace(/\D/g, '')
-  return digits === '' ? 0 : Number(digits)
-}
-
-export const rp = (n: number) => 'Rp ' + fmtNum(Math.round(n || 0))
 
 export const todayWIB = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
 
@@ -317,6 +309,8 @@ export const api = {
   listUsers: () => request<User[]>('/api/users'),
   createUser: (payload: { username: string; display_name: string; role: string; password: string }) =>
     request<User>('/api/users', { method: 'POST', body: JSON.stringify(payload) }),
+  updateUser: (id: number, payload: { display_name: string; role: string; password: string }) =>
+    request<User>(`/api/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteUser: (id: number) => request<{ status: string }>(`/api/users/${id}`, { method: 'DELETE' }),
 
   listCategories: () => request<Category[]>('/api/categories'),

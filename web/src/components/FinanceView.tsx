@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { BadgeCheck, Check, Pencil, Plus, Tags, Trash2, Wallet, X } from 'lucide-react'
+import { BadgeCheck, Check, ChevronRight, Pencil, Plus, Tags, Trash2, Wallet, X } from 'lucide-react'
 import { api, rp, todayWIB, type Expense, type ExpenseCategory, type Sale } from '../api'
 import { MobileFab } from './ui/MobileFab'
 import { Tabs } from './ui/Tabs'
@@ -7,8 +7,14 @@ import { EmptyState } from './ui/EmptyState'
 import { dict, type Lang } from '../i18n'
 import { ConfirmModal } from './ConfirmModal'
 import { DatePicker } from './DatePicker'
+import { SettleModal } from './SettleModal'
 import { Field, Modal, MoneyInput, btnPrimary, btnSecondary, inputCls } from './ui/Modal'
 import { Select } from './ui/Select'
+import { IconButton } from './ui/IconButton'
+import { ActionMenu } from './ui/ActionMenu'
+import { ActionTh, RowActions, mobileRowCls, rowHoverCls, tableCls, theadRowCls } from './ui/Table'
+import { ActionSheet } from './ui/ActionSheet'
+import { cardCls, pageHeaderCls, pageSubtitleCls, pageTitleCls } from './ui/primitives'
 
 const iconBtn = 'w-9 h-9 rounded-lg grid place-items-center text-[#556270] hover:bg-[#F3F5F7] hover:text-[#16202A] cursor-pointer'
 
@@ -41,9 +47,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 }) => {
   const t = dict[lang]
   const [settleTarget, setSettleTarget] = useState<Sale | null>(null)
-  const [settleMethod, setSettleMethod] = useState<'cash' | 'transfer' | 'qris'>('transfer')
-  const [settleAmt, setSettleAmt] = useState(0)
-  const [settleDate, setSettleDate] = useState(todayStr)
 
   const [expDate, setExpDate] = useState(todayStr)
   const [expCat, setExpCat] = useState('Operasional')
@@ -57,6 +60,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
   const [editingCatId, setEditingCatId] = useState<number | null>(null)
   const [editingCatName, setEditingCatName] = useState('')
   const [delExpTarget, setDelExpTarget] = useState<Expense | null>(null)
+  const [sheetExp, setSheetExp] = useState<Expense | null>(null)
   const [tab, setTab] = useState<'receivables' | 'expenses'>('receivables')
   const [expOpen, setExpOpen] = useState(false)
   const [delExpCatTarget, setDelExpCatTarget] = useState<ExpenseCategory | null>(null)
@@ -69,38 +73,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
   const totalPiutang = receivables.reduce((s, r) => s + r.remaining, 0)
 
-  const openSettle = (s: Sale) => {
-    setSettleTarget(s)
-    setSettleAmt(s.remaining)
-    setSettleMethod('transfer')
-    setSettleDate(todayStr())
-    setErr('')
-  }
-
-  const handleSettle = async () => {
-    if (!settleTarget || settleAmt <= 0) {
-      setErr('Nominal bayar harus > 0')
-      return
-    }
-    setSaving(true)
-    setErr('')
-    try {
-      const settled = await api.addSalePayment(settleTarget.id, {
-        payment_date: settleDate,
-        method: settleMethod,
-        amount: settleAmt,
-        notes: 'Pelunasan piutang',
-      })
-      onSaleSaved?.(settled)
-      onToast(`Pelunasan ${settleTarget.invoice_no} dicatat`)
-      setSettleTarget(null)
-      void onRefresh()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal menyimpan pelunasan')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const openSettle = (s: Sale) => setSettleTarget(s)
 
   const handleAddExpense = async () => {
     if (!expDesc.trim() || expAmt <= 0) {
@@ -131,7 +104,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     }
   }
 
-  const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)]'
+  const card = cardCls
   const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   const METHOD: Record<string, string> = { cash: 'Tunai', transfer: 'Transfer', qris: 'QRIS' }
   const month = todayStr().slice(0, 7)
@@ -144,21 +117,43 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
     setErr('')
     setExpOpen(true)
   }
+  const expenseItems = (ex: Expense) => [
+    { label: lang === 'id' ? 'Hapus pengeluaran' : 'Delete expense', icon: <Trash2 size={15} />, danger: true, onSelect: () => setDelExpTarget(ex) },
+  ]
+  const expenseMenu = (ex: Expense) => (
+    <ActionMenu label={lang === 'id' ? `Aksi untuk ${ex.description}` : `Actions for ${ex.description}`} items={expenseItems(ex)} />
+  )
   return (
     <div>
       {!(tab === 'expenses' && expenses.length === 0) && <MobileFab icon={Plus} label={lang === 'id' ? 'Catat pengeluaran' : 'Add expense'} onClick={openExpense} />}
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div className={pageHeaderCls}>
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{t.finance_title}</h1>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <h1 className={pageTitleCls}>{t.finance_title}</h1>
+          <p className={pageSubtitleCls}>
             {lang === 'id' ? 'Belum dibayar pelanggan' : 'Owed by customers'} <span className="font-medium text-[#B45309] tabular">{rp(totalPiutang)}</span> ·{' '}
             {lang === 'id' ? 'pengeluaran bulan ini' : 'spent this month'} <span className="font-medium text-[#16202A] tabular">{rp(expMonth)}</span>
           </p>
         </div>
-        <button type="button" onClick={openExpense} className={`${btnPrimary} max-md:hidden`}>
-          <Plus size={15} />
-          {lang === 'id' ? 'Catat pengeluaran' : 'Add expense'}
-        </button>
+        <div className="flex gap-2 w-full sm:w-auto">
+          {tab === 'expenses' && isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                setNewCatName('')
+                setEditingCatId(null)
+                setCatModalOpen(true)
+              }}
+              className={`${btnSecondary} max-sm:flex-1 max-sm:justify-center`}
+            >
+              <Tags size={15} />
+              {lang === 'id' ? 'Kelola kategori' : 'Manage categories'}
+            </button>
+          )}
+          <button type="button" onClick={openExpense} className={`${btnPrimary} max-md:hidden`}>
+            <Plus size={15} />
+            {lang === 'id' ? 'Catat pengeluaran' : 'Add expense'}
+          </button>
+        </div>
       </div>
 
       <section className={card}>
@@ -170,23 +165,6 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             { key: 'receivables', label: lang === 'id' ? 'Piutang pelanggan' : 'Receivables', count: receivables.length },
             { key: 'expenses', label: lang === 'id' ? 'Pengeluaran' : 'Expenses', count: expenses.length },
           ]}
-          right={
-            tab === 'expenses' &&
-            isOwner && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNewCatName('')
-                  setEditingCatId(null)
-                  setCatModalOpen(true)
-                }}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12.5px] font-medium text-[#1769AA] hover:bg-[#E3EFF8] cursor-pointer"
-              >
-                <Tags size={14} />
-                {lang === 'id' ? 'Kelola kategori' : 'Categories'}
-              </button>
-            )
-          }
         />
 
         {tab === 'receivables' ? (
@@ -199,56 +177,48 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             />
           ) : (
             <>
-              <table className="hidden md:table w-full text-[13px]">
+              <table className={`hidden md:table ${tableCls}`}>
                 <thead>
-                  <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                  <tr className={theadRowCls}>
                     <th className="py-2.5 pl-5 pr-3 font-medium">{lang === 'id' ? 'Tanggal' : 'Date'}</th>
                     <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Pelanggan' : 'Customer'}</th>
                     <th className="py-2.5 px-3 font-medium text-right">Total</th>
-                    <th className="py-2.5 px-3 font-medium text-right">{lang === 'id' ? 'Sudah dibayar' : 'Paid'}</th>
+                    <th className="py-2.5 px-3 font-medium text-right max-lg:hidden">{lang === 'id' ? 'Sudah dibayar' : 'Paid'}</th>
                     <th className="py-2.5 px-3 font-medium text-right">{lang === 'id' ? 'Sisa' : 'Remaining'}</th>
-                    <th className="py-2.5 pl-3 pr-5" aria-label={lang === 'id' ? 'Aksi' : 'Action'} />
+                    <ActionTh label={lang === 'id' ? 'Aksi' : 'Action'} />
                   </tr>
                 </thead>
                 <tbody>
                   {receivables.map((r) => (
-                    <tr key={r.id} className="border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC]">
+                    <tr key={r.id} className={rowHoverCls}>
                       <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(r.sale_date)}</td>
                       <td className="py-3 px-3">
                         <div className="font-medium text-[#16202A]">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</div>
                         <div className="text-[11.5px] text-[#556270] font-mono">{r.invoice_no}</div>
                       </td>
                       <td className="py-3 px-3 text-right tabular text-[#414D5A]">{rp(r.total_amount)}</td>
-                      <td className="py-3 px-3 text-right tabular text-[#414D5A]">{rp(r.paid_amount)}</td>
+                      <td className="py-3 px-3 text-right tabular text-[#414D5A] max-lg:hidden">{rp(r.paid_amount)}</td>
                       <td className="py-3 px-3 text-right tabular font-semibold text-[#B45309]">{rp(r.remaining)}</td>
-                      <td className="py-3 pl-3 pr-5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => openSettle(r)}
-                          className="h-8 px-3 rounded-lg text-[12.5px] font-medium text-[#1769AA] hover:bg-[#E3EFF8] cursor-pointer whitespace-nowrap"
-                        >
-                          {lang === 'id' ? 'Catat bayar' : 'Record payment'}
-                        </button>
-                      </td>
+                      <RowActions>
+                        <IconButton label={lang === 'id' ? 'Catat pembayaran' : 'Record payment'} onClick={() => openSettle(r)}>
+                          <Wallet size={15} />
+                        </IconButton>
+                      </RowActions>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <ul className="md:hidden list-none m-0 p-0">
                 {receivables.map((r) => (
-                  <li key={r.id} className="px-4 py-3 border-b border-[#EEF1F4] last:border-b-0 flex items-center gap-3">
+                  <li key={r.id} className="border-b border-[#EEF1F4] last:border-b-0">
+                    <button type="button" onClick={() => openSettle(r)} className={mobileRowCls}>
                     <span className="flex-1 min-w-0">
                       <span className="block text-[13.5px] font-medium text-[#16202A] truncate">{r.customer_name || (lang === 'id' ? 'Pelanggan umum' : 'Walk-in')}</span>
                       <span className="block text-[11.5px] text-[#556270]">
                         {fmtDate(r.sale_date)} · {lang === 'id' ? 'sisa' : 'due'} <span className="font-semibold text-[#B45309] tabular">{rp(r.remaining)}</span>
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => openSettle(r)}
-                      className="h-8 px-3 rounded-lg border border-[#D5DCE3] text-[12.5px] font-medium text-[#1769AA] cursor-pointer shrink-0"
-                    >
-                      {lang === 'id' ? 'Catat bayar' : 'Record'}
+                    <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -273,36 +243,27 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
           />
         ) : (
           <>
-            <table className="hidden md:table w-full text-[13px]">
+            <table className={`hidden md:table ${tableCls}`}>
               <thead>
-                <tr className="text-left text-[12px] text-[#556270] bg-[#F8FAFC] border-b border-[#E3E8EE]">
+                <tr className={theadRowCls}>
                   <th className="py-2.5 pl-5 pr-3 font-medium">{lang === 'id' ? 'Tanggal' : 'Date'}</th>
                   <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Keterangan' : 'Description'}</th>
                   <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Kategori' : 'Category'}</th>
                   <th className="py-2.5 px-3 font-medium">{lang === 'id' ? 'Dibayar dari' : 'Paid from'}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{lang === 'id' ? 'Nominal' : 'Amount'}</th>
-                  {isOwner && <th className="py-2.5 pl-3 pr-5 w-[52px]" aria-label={lang === 'id' ? 'Aksi' : 'Action'} />}
+                  {isOwner && <ActionTh label={lang === 'id' ? 'Aksi' : 'Action'} />}
                 </tr>
               </thead>
               <tbody>
                 {expenses.map((ex) => (
-                  <tr key={ex.id} className="border-b border-[#EEF1F4] last:border-b-0 hover:bg-[#F8FAFC]">
+                  <tr key={ex.id} className={rowHoverCls}>
                     <td className="py-3 pl-5 pr-3 tabular text-[#414D5A] whitespace-nowrap">{fmtDate(ex.expense_date)}</td>
                     <td className="py-3 px-3 text-[#16202A]">{ex.description}</td>
                     <td className="py-3 px-3 text-[#414D5A]">{ex.category}</td>
                     <td className="py-3 px-3 text-[#414D5A]">{METHOD[ex.payment_method] ?? ex.payment_method}</td>
                     <td className="py-3 px-3 text-right tabular font-medium text-[#16202A]">{rp(ex.amount)}</td>
                     {isOwner && (
-                      <td className="py-3 pl-3 pr-5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setDelExpTarget(ex)}
-                          aria-label={lang === 'id' ? `Hapus ${ex.description}` : `Delete ${ex.description}`}
-                          className="w-8 h-8 inline-grid place-items-center rounded-lg text-[#556270] hover:bg-[#FEF2F2] hover:text-[#B91C1C] cursor-pointer"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </td>
+                      <RowActions>{expenseMenu(ex)}</RowActions>
                     )}
                   </tr>
                 ))}
@@ -310,7 +271,8 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
             </table>
             <ul className="md:hidden list-none m-0 p-0">
               {expenses.map((ex) => (
-                <li key={ex.id} className="px-4 py-3 border-b border-[#EEF1F4] last:border-b-0 flex items-center gap-3">
+                <li key={ex.id} className="border-b border-[#EEF1F4] last:border-b-0">
+                  <button type="button" disabled={!isOwner} onClick={() => setSheetExp(ex)} className={`${mobileRowCls} disabled:cursor-default disabled:hover:bg-transparent`}>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[13.5px] text-[#16202A] truncate">{ex.description}</span>
                     <span className="block text-[11.5px] text-[#556270] truncate">
@@ -318,22 +280,22 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
                     </span>
                   </span>
                   <span className="text-[13px] font-medium tabular text-[#16202A] shrink-0">{rp(ex.amount)}</span>
-                  {isOwner && (
-                    <button
-                      type="button"
-                      onClick={() => setDelExpTarget(ex)}
-                      aria-label={lang === 'id' ? `Hapus ${ex.description}` : `Delete ${ex.description}`}
-                      className="w-8 h-8 grid place-items-center rounded-lg text-[#556270] hover:text-[#B91C1C] cursor-pointer shrink-0"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
+                  {isOwner && <ChevronRight size={18} className="text-[#A4AFBB] shrink-0" aria-hidden="true" />}
+                  </button>
                 </li>
               ))}
             </ul>
           </>
         )}
       </section>
+
+      <ActionSheet
+        open={Boolean(sheetExp)}
+        title={sheetExp?.description ?? ''}
+        subtitle={sheetExp ? `${fmtDate(sheetExp.expense_date)} · ${rp(sheetExp.amount)}` : undefined}
+        items={sheetExp ? expenseItems(sheetExp) : []}
+        onClose={() => setSheetExp(null)}
+      />
 
       {/* Catat pengeluaran */}
       <Modal
@@ -353,7 +315,7 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
         }
       >
         <div className="flex flex-col gap-3">
-          {err && !settleTarget && <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-[12.5px]">{err}</div>}
+          {err && <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-[12.5px]">{err}</div>}
           <Field label={lang === 'id' ? 'Keterangan' : 'Description'} required>
             {(id) => (
               <>
@@ -424,75 +386,17 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
       </Modal>
 
       {/* Catat pembayaran piutang */}
-      <Modal
-        open={Boolean(settleTarget)}
+      <SettleModal
+        sale={settleTarget}
+        lang={lang}
         onClose={() => setSettleTarget(null)}
-        size="sm"
-        title={lang === 'id' ? 'Catat pembayaran' : 'Record payment'}
-        subtitle={
-          settleTarget ? `${settleTarget.customer_name || 'Pelanggan umum'} · ${settleTarget.invoice_no} · ${lang === 'id' ? 'sisa' : 'due'} ${rp(settleTarget.remaining)}` : ''
-        }
-        footer={
-          <>
-            <button type="button" onClick={() => setSettleTarget(null)} className={btnSecondary}>
-              {lang === 'id' ? 'Batal' : 'Cancel'}
-            </button>
-            <button type="button" disabled={saving} onClick={() => void handleSettle()} className={btnPrimary}>
-              {saving ? (lang === 'id' ? 'Menyimpan...' : 'Saving...') : lang === 'id' ? 'Simpan pembayaran' : 'Save payment'}
-            </button>
-          </>
-        }
-      >
-        {settleTarget && (
-          <div className="flex flex-col gap-3">
-            {err && <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-[12.5px]">{err}</div>}
-            <Field
-              label={lang === 'id' ? 'Nominal' : 'Amount'}
-              required
-              hint={settleAmt === settleTarget.remaining ? (lang === 'id' ? 'Nota jadi lunas' : 'Note becomes paid') : undefined}
-            >
-              {(id) => (
-                <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <MoneyInput id={id} value={settleAmt} onChange={setSettleAmt} aria-label={lang === 'id' ? 'Nominal' : 'Amount'} />
-                  <button
-                    type="button"
-                    onClick={() => setSettleAmt(settleTarget.remaining)}
-                    className="h-10 px-3 rounded-[10px] border border-[#D5DCE3] bg-white text-[12.5px] font-medium text-[#414D5A] hover:border-[#A4AFBB] cursor-pointer"
-                  >
-                    {lang === 'id' ? 'Lunasi' : 'Pay all'}
-                  </button>
-                </div>
-              )}
-            </Field>
-            <div>
-              <div className="text-[12.5px] font-medium text-[#414D5A] mb-1.5">{lang === 'id' ? 'Bayar pakai' : 'Paid with'}</div>
-              <div className="flex gap-2" role="radiogroup">
-                {(['cash', 'transfer', 'qris'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="radio"
-                    aria-checked={settleMethod === m}
-                    onClick={() => setSettleMethod(m)}
-                    className={`h-9 px-4 rounded-[10px] border text-[13px] font-medium cursor-pointer transition-colors ${
-                      settleMethod === m ? 'border-[#1769AA] bg-[#E3EFF8] text-[#0F4C7D]' : 'border-[#D5DCE3] bg-white text-[#414D5A] hover:border-[#A4AFBB]'
-                    }`}
-                  >
-                    {METHOD[m]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Field label={lang === 'id' ? 'Tanggal bayar' : 'Payment date'} required>
-              {(id) => (
-                <>
-                  <DatePicker value={settleDate} onChange={setSettleDate} lang={lang} ariaLabel={lang === 'id' ? 'Tanggal bayar' : 'Payment date'} />
-                </>
-              )}
-            </Field>
-          </div>
-        )}
-      </Modal>
+        onSaved={(settled) => {
+          onSaleSaved?.(settled)
+          onToast(lang === 'id' ? `Pembayaran ${settled.invoice_no} dicatat` : `Payment for ${settled.invoice_no} recorded`)
+          setSettleTarget(null)
+          void onRefresh()
+        }}
+      />
 
       {/* Expense categories (owner). Deleting hides a category from new entries; old expenses keep it. */}
       <Modal
@@ -600,9 +504,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
       <ConfirmModal
         open={Boolean(delExpTarget)}
-        title="Hapus Pengeluaran?"
+        title="Hapus pengeluaran?"
         message={delExpTarget ? `Pengeluaran "${delExpTarget.description}" (${rp(delExpTarget.amount)}) akan dihapus permanen.` : ''}
-        confirmLabel="Ya, Hapus"
+        confirmLabel="Ya, hapus"
         loading={saving}
         onConfirm={async () => {
           if (!delExpTarget) return
@@ -625,9 +529,9 @@ export const FinanceView: React.FC<FinanceViewProps> = ({
 
       <ConfirmModal
         open={Boolean(delExpCatTarget)}
-        title="Nonaktifkan Kategori?"
+        title="Nonaktifkan kategori?"
         message={delExpCatTarget ? `Kategori "${delExpCatTarget.name}" tidak akan muncul lagi di pilihan input baru, namun histori lama tetap aman.` : ''}
-        confirmLabel="Ya, Nonaktifkan"
+        confirmLabel="Ya, nonaktifkan"
         loading={saving}
         onConfirm={async () => {
           if (!delExpCatTarget) return

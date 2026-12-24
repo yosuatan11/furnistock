@@ -6,6 +6,8 @@ import { Tabs } from './ui/Tabs'
 import { btnSecondary } from './ui/Modal'
 import { dict, type Lang } from '../i18n'
 import { DatePicker, MonthPicker } from './DatePicker'
+import { rowCls, tableCls, theadRowCls } from './ui/Table'
+import { cardCls, pageHeaderCls, pageSubtitleCls, pageTitleCls } from './ui/primitives'
 
 interface ReportsViewProps {
   isOwner: boolean
@@ -15,7 +17,7 @@ interface ReportsViewProps {
 
 type Period = 'month' | 'day'
 
-const card = 'bg-white border border-[#E3E8EE] rounded-2xl shadow-[0_1px_2px_rgba(22,32,42,0.04)] overflow-hidden'
+const card = `${cardCls} overflow-hidden`
 const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -121,9 +123,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
           />
         ) : (
           <>
-            <table className="hidden md:table w-full text-[13px] border-collapse">
+            <table className={`hidden md:table ${tableCls}`}>
               <thead>
-                <tr className="bg-[#F8FAFC] border-y border-[#E3E8EE] text-left text-[12.5px] text-[#556270]">
+                <tr className={`${theadRowCls} border-t`}>
                   <th className="py-2.5 pl-5 pr-3 font-medium">{tr('Kategori', 'Category')}</th>
                   <th className="py-2.5 px-3 font-medium w-[34%]">{tr('Porsi omzet', 'Share of revenue')}</th>
                   <th className="py-2.5 px-3 font-medium text-right">{tr('Terjual', 'Sold')}</th>
@@ -135,7 +137,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                 {monthly.by_category.map((c) => {
                   const share = pct(c.total_sales, monthly.total_sales)
                   return (
-                    <tr key={c.category} className="border-b border-[#EEF1F4] last:border-b-0">
+                    <tr key={c.category} className={rowCls}>
                       <td className="py-3 pl-5 pr-3 font-medium text-[#16202A]">{c.category}</td>
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-2.5">
@@ -147,7 +149,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                       </td>
                       <td className="py-3 px-3 text-right tabular text-[#414D5A]">{c.qty_sold}</td>
                       <td className="py-3 px-3 text-right tabular font-medium text-[#16202A]">{rp(c.total_sales)}</td>
-                      <td className="py-3 pl-3 pr-5 text-right tabular text-[#15803D]">{rp(c.gross_profit)}</td>
+                      <td className={`py-3 pl-3 pr-5 text-right tabular ${c.gross_profit < 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'}`}>{rp(c.gross_profit)}</td>
                     </tr>
                   )
                 })}
@@ -169,8 +171,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
                       <span>
                         {c.qty_sold} {tr('terjual', 'sold')} · {share}%
                       </span>
-                      <span className="text-[#15803D]">
-                        {tr('laba', 'profit')} {rp(c.gross_profit)}
+                      <span className={c.gross_profit < 0 ? 'text-[#B91C1C]' : 'text-[#15803D]'}>
+                        {c.gross_profit < 0 ? tr('rugi', 'loss') : tr('laba', 'profit')} {rp(c.gross_profit)}
                       </span>
                     </div>
                   </li>
@@ -208,9 +210,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
             {tr('piutang baru', 'new receivables')} <span className="font-medium text-[#B45309] tabular">{rp(daily.new_receivable)}</span>
           </span>
         </div>
-        <table className="w-full text-[12.5px] md:text-[13px] border-collapse">
+        <table className={tableCls}>
           <thead>
-            <tr className="bg-[#F8FAFC] border-y border-[#E3E8EE] text-left text-[12px] md:text-[12.5px] text-[#556270]">
+            <tr className={`${theadRowCls} border-t`}>
               <th className="py-2.5 pl-4 md:pl-5 pr-2 font-medium">{tr('Metode', 'Method')}</th>
               <th className="py-2.5 px-2 md:px-3 font-medium text-right">{tr('Nota baru', 'New sales')}</th>
               <th className="py-2.5 px-2 md:px-3 font-medium text-right">{tr('Pelunasan', 'Settled')}</th>
@@ -242,10 +244,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ isOwner, lang, onToast
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div className={pageHeaderCls}>
         <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-[#16202A] m-0">{t.title_reports}</h1>
-          <p className="text-[12.5px] text-[#556270] m-0 mt-0.5">
+          <h1 className={pageTitleCls}>{t.title_reports}</h1>
+          <p className={pageSubtitleCls}>
             {period === 'month' ? monthLabel(month, lang) : dateLabel(date, lang)} · {tr('omzet, laba, dan uang masuk toko', 'revenue, profit and cash in')}
           </p>
         </div>

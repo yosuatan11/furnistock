@@ -83,7 +83,7 @@ function usePopover(open: boolean, setOpen: (v: boolean) => void) {
 }
 
 const triggerBase =
-  'relative w-full h-10 pl-3 pr-10 border border-[#C5CED8] rounded-[10px] bg-white text-left text-[13px] text-[#16202A] tabular cursor-pointer transition-[border-color,box-shadow] hover:border-[#8A96A3] focus:outline-none focus-visible:border-[#1769AA] focus-visible:ring-4 focus-visible:ring-[#1769AA]/12'
+  'relative w-full h-10 max-md:h-11 pl-3 pr-10 border border-[#C5CED8] rounded-[10px] bg-white text-left text-[13px] max-md:text-[14px] text-[#16202A] tabular cursor-pointer transition-[border-color,box-shadow] hover:border-[#8A96A3] focus:outline-none focus-visible:border-[#1769AA] focus-visible:ring-4 focus-visible:ring-[#1769AA]/12'
 const popBase = 'fixed z-[60] w-[296px] rounded-2xl bg-white border border-[#E3E8EE] shadow-[0_20px_48px_-16px_rgba(22,32,42,0.35)] p-3'
 const navBtn = 'w-8 h-8 rounded-lg grid place-items-center text-[#414D5A] hover:bg-[#F3F5F7] cursor-pointer'
 
